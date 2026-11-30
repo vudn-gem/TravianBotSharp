@@ -73,11 +73,19 @@ or Check oasis completes successfully (including scans queued through Telegram).
 Already-active lists are left unchanged. This option is off by default and does
 not queue Start farming or send raids.
 
-The three **Schedule ... oasis for all farm lists** buttons queue one oasis task
-per farm list in ID order. Each next list is queued only after the previous task
-finishes, so other queued tasks can run between lists. The schedule stops if a
-list task fails. After all lists complete successfully, TBS enables and saves
-**Use Start all button (ignore active settings)** for the account.
+The three **Schedule ... oasis for all farm lists** buttons schedule every list
+in ID order. Alternatively, select a farm list and use an **Add selected farm
+list** button to create a schedule or append to the existing one. Repeat for
+other lists; each entry keeps its chosen action. A list and action cannot be
+added again while that entry is running or waiting. A completed entry can be
+added again while the schedule is still running. All-list scheduling requires
+that no oasis schedule or oasis task is already queued for the account.
+
+Only one scheduled oasis task is queued at a time; the next is queued after
+the previous finishes, so other queued tasks can run between lists. The schedule
+stops if a list task fails. After all scheduled entries complete successfully,
+TBS enables and saves **Use Start all button (ignore active settings)** for the
+account. An entry added after completion starts a new schedule.
 
 Check oasis, Clear oasis and Hero clear oasis middle-click the target link to
 open a temporary tab without triggering the farm page's map dialog. They use

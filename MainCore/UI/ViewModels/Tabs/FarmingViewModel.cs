@@ -182,6 +182,42 @@ namespace MainCore.UI.ViewModels.Tabs
             await ScheduleFarmOasis(activate: false, synchronize: true);
         }
 
+        [ReactiveCommand(RunInBackground = true)]
+        private async Task ScheduleSelectedDeactiveOasis()
+        {
+            await ScheduleSelectedFarmOasis(activate: false, synchronize: false);
+        }
+
+        [ReactiveCommand(RunInBackground = true)]
+        private async Task ScheduleSelectedActiveOasis()
+        {
+            await ScheduleSelectedFarmOasis(activate: true, synchronize: false);
+        }
+
+        [ReactiveCommand(RunInBackground = true)]
+        private async Task ScheduleSelectedCheckOasis()
+        {
+            await ScheduleSelectedFarmOasis(activate: false, synchronize: true);
+        }
+
+        private async Task ScheduleSelectedFarmOasis(bool activate, bool synchronize)
+        {
+            var selected = FarmLists.SelectedItem;
+            if (selected is null)
+            {
+                await _dialogService.SendMessage("Warning", "No farm list selected");
+                return;
+            }
+            var error = _taskManager.ScheduleFarmOasis(AccountId, new FarmId(selected.Id), activate, synchronize);
+            if (error is not null)
+            {
+                await _dialogService.SendMessage("Warning", error);
+                return;
+            }
+            await _dialogService.SendMessage("Information",
+                $"Scheduled {(synchronize ? "check" : activate ? "activate" : "deactive")} oasis for {selected.Content}.");
+        }
+
         private async Task ScheduleFarmOasis(bool activate, bool synchronize)
         {
             var error = _taskManager.ScheduleFarmOasis(AccountId, activate, synchronize);

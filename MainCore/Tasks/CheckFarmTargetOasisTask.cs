@@ -18,7 +18,8 @@ namespace MainCore.Tasks
             public bool Synchronize { get; } = synchronize;
             public Guid? ScheduleId { get; } = scheduleId;
             protected override string TaskName => $"{(Synchronize ? "Check" : Activate ? "Activate" : "Deactive")} oasis in farm list {farmName ?? FarmId.Value.ToString()}";
-            public override string Key => $"{AccountId}_{FarmId.Value}_{(Synchronize ? "Check" : Activate.ToString())}";
+            public override string Key => $"{AccountId}_{FarmId.Value}_{(Synchronize ? "Check" : Activate.ToString())}" +
+                (ScheduleId is { } id ? $"_{id}" : "");
             public override bool CanStart(AppDbContext context) =>
                 context.FarmLists.Any(x => x.Id == FarmId.Value && x.AccountId == AccountId.Value);
         }

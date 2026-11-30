@@ -19,17 +19,14 @@ namespace MainCore.Services
         private readonly object _farmOasisScheduleLock = new();
         private readonly Dictionary<AccountId, FarmOasisScheduleRun> _farmOasisSchedules = [];
 
-        private sealed class FarmOasisScheduleRun(
-            Guid id,
-            bool activate,
-            bool synchronize,
-            (FarmId Id, string Name)[] farms)
+        private sealed record FarmOasisScheduleItem(FarmId Id, string Name, bool Activate, bool Synchronize);
+
+        private sealed class FarmOasisScheduleRun(Guid id, List<FarmOasisScheduleItem> farms)
         {
             public Guid Id { get; } = id;
-            public bool Activate { get; } = activate;
-            public bool Synchronize { get; } = synchronize;
-            public (FarmId Id, string Name)[] Farms { get; } = farms;
+            public List<FarmOasisScheduleItem> Farms { get; } = farms;
             public int NextFarmIndex { get; set; } = 1;
+            public CheckFarmTargetOasisTask.Task? CurrentTask { get; set; }
         }
 
         private void SaveConquest(ConquestTask.Task task)
@@ -146,7 +143,9 @@ namespace MainCore.Services
 
         public string? ScheduleFarmOasis(AccountId accountId, bool activate, bool synchronize)
         {
-            (FarmId Id, string Name)[] farms;
+            if (accountId == AccountId.Empty) return "No account selected.";
+            if (synchronize) activate = false;
+            List<FarmOasisScheduleItem> farms;
             using (var context = contextFactory.CreateDbContext())
             {
                 var farmLists = context.FarmLists
@@ -164,7 +163,8 @@ namespace MainCore.Services
                 var missingSettings = farmLists.Where(x => !x.HasSettings).Select(x => x.Name).ToList();
                 if (missingSettings.Count > 0)
                     return $"Oasis settings are missing for: {string.Join(", ", missingSettings)}.";
-                farms = farmLists.Select(x => (new FarmId(x.Id), x.Name)).ToArray();
+                farms = farmLists.Select(x =>
+                    new FarmOasisScheduleItem(new FarmId(x.Id), x.Name, activate, synchronize)).ToList();
             }
 
             lock (_farmOasisScheduleLock)
@@ -176,11 +176,56 @@ namespace MainCore.Services
                     return "An oasis task is already queued for this account.";
 
                 var scheduleId = Guid.NewGuid();
-                var run = new FarmOasisScheduleRun(scheduleId, activate, synchronize, farms);
+                var run = new FarmOasisScheduleRun(scheduleId, farms);
                 _farmOasisSchedules.Add(accountId, run);
-                Add(CreateScheduledFarmOasisTask(accountId, run, 0));
+                run.CurrentTask = CreateScheduledFarmOasisTask(accountId, run, 0);
+                Add(run.CurrentTask);
             }
 
+            return null;
+        }
+
+        public string? ScheduleFarmOasis(AccountId accountId, FarmId farmId, bool activate, bool synchronize)
+        {
+            if (accountId == AccountId.Empty) return "No account selected.";
+            if (synchronize) activate = false;
+            FarmOasisScheduleItem farm;
+            using (var context = contextFactory.CreateDbContext())
+            {
+                var selected = context.FarmLists
+                    .Where(x => x.Id == farmId.Value && x.AccountId == accountId.Value)
+                    .Select(x => new
+                    {
+                        x.Name,
+                        HasSettings = context.FarmOasisSettings.Any(setting => setting.FarmId == x.Id),
+                    }).SingleOrDefault();
+                if (selected is null)
+                    return "Selected farm list no longer belongs to this account.";
+                if (!selected.HasSettings)
+                    return "Oasis settings are missing for the selected farm list.";
+                farm = new(farmId, selected.Name, activate, synchronize);
+            }
+
+            lock (_farmOasisScheduleLock)
+            {
+                if (_farmOasisSchedules.TryGetValue(accountId, out var run))
+                {
+                    if (run.Farms.Skip(run.NextFarmIndex - 1).Any(item =>
+                        item.Id == farm.Id && item.Activate == farm.Activate &&
+                        item.Synchronize == farm.Synchronize))
+                        return "This farm list and oasis action are already in the schedule.";
+                    run.Farms.Add(farm);
+                    return null;
+                }
+
+                if (GetTaskList(accountId).OfType<CheckFarmTargetOasisTask.Task>().Any())
+                    return "An oasis task is already queued for this account.";
+
+                run = new FarmOasisScheduleRun(Guid.NewGuid(), [farm]);
+                _farmOasisSchedules.Add(accountId, run);
+                run.CurrentTask = CreateScheduledFarmOasisTask(accountId, run, 0);
+                Add(run.CurrentTask);
+            }
             return null;
         }
 
@@ -189,12 +234,11 @@ namespace MainCore.Services
         {
             if (task.ScheduleId is not { } scheduleId) return;
 
-            CheckFarmTargetOasisTask.Task? nextTask = null;
             FarmOasisScheduleCompleted? notification = null;
             lock (_farmOasisScheduleLock)
             {
                 if (!_farmOasisSchedules.TryGetValue(task.AccountId, out var run) ||
-                    run.Id != scheduleId)
+                    run.Id != scheduleId || !ReferenceEquals(run.CurrentTask, task))
                     return;
 
                 if (!succeeded)
@@ -203,10 +247,11 @@ namespace MainCore.Services
                     notification = new(task.AccountId, false,
                         $"Oasis schedule stopped at {task.Description}: {error ?? "task failed"}");
                 }
-                else if (run.NextFarmIndex < run.Farms.Length)
+                else if (run.NextFarmIndex < run.Farms.Count)
                 {
-                    nextTask = CreateScheduledFarmOasisTask(task.AccountId, run, run.NextFarmIndex);
+                    run.CurrentTask = CreateScheduledFarmOasisTask(task.AccountId, run, run.NextFarmIndex);
                     run.NextFarmIndex++;
+                    Add(run.CurrentTask);
                 }
                 else
                 {
@@ -217,11 +262,7 @@ namespace MainCore.Services
                 }
             }
 
-            if (nextTask is not null)
-            {
-                Add(nextTask);
-            }
-            else if (notification is not null)
+            if (notification is not null)
             {
                 rxQueue.Enqueue(notification);
             }
@@ -232,7 +273,7 @@ namespace MainCore.Services
         {
             var farm = run.Farms[index];
             return new CheckFarmTargetOasisTask.Task(
-                accountId, farm.Id, run.Activate, run.Synchronize, farm.Name, run.Id);
+                accountId, farm.Id, farm.Activate, farm.Synchronize, farm.Name, run.Id);
         }
 
         private void SaveUseStartAllButton(AccountId accountId)
@@ -379,30 +420,29 @@ namespace MainCore.Services
             lock (_farmOasisScheduleLock)
             {
                 _farmOasisSchedules.Remove(accountId);
-            }
-            var queue = GetTaskQueue(accountId);
-            lock (queue)
-            {
-                queue.EvasionPlannedMovements.Clear();
-                queue.EvasionCompletedArrivals.Clear();
-                foreach (var task in queue.Tasks.OfType<ConquestTask.Task>())
+                var queue = GetTaskQueue(accountId);
+                lock (queue)
                 {
-                    if (task.RequestCancel())
+                    queue.EvasionPlannedMovements.Clear();
+                    queue.EvasionCompletedArrivals.Clear();
+                    foreach (var task in queue.Tasks.OfType<ConquestTask.Task>())
                     {
-                        task.Status = task.Stage == StageEnums.Executing ? "Canceling" : "Canceled";
-                        task.IsFinished = task.Stage != StageEnums.Executing;
+                        if (task.RequestCancel())
+                        {
+                            task.Status = task.Stage == StageEnums.Executing ? "Canceling" : "Canceled";
+                            task.IsFinished = task.Stage != StageEnums.Executing;
+                        }
+                        else if (task.ConfirmationAttempted && !task.IsFinished)
+                        {
+                            task.Status = "Check in game";
+                        }
+                        task.Persist?.Invoke();
                     }
-                    else if (task.ConfirmationAttempted && !task.IsFinished)
-                    {
-                        task.Status = "Check in game";
-                    }
-                    task.Persist?.Invoke();
                 }
+                GetActor(accountId).Clear();
             }
             reportMonitor.Reset(accountId);
             incomingTroopsMonitor.Reset(accountId);
-            var actor = GetActor(accountId);
-            actor.Clear();
         }
 
         public void ScheduleIncomingScan(AccountId accountId, DateTime executeAt)

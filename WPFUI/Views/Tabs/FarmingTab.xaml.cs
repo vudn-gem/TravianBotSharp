@@ -30,6 +30,9 @@ namespace WPFUI.Views.Tabs
                 this.BindCommand(ViewModel, vm => vm.DeactiveOasisCommand, v => v.DeactiveOasisButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.ActiveOasisCommand, v => v.ActiveOasisButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.CheckOasisCommand, v => v.CheckOasisButton).DisposeWith(d);
+                this.BindCommand(ViewModel, vm => vm.ScheduleSelectedDeactiveOasisCommand, v => v.ScheduleSelectedDeactiveOasisButton).DisposeWith(d);
+                this.BindCommand(ViewModel, vm => vm.ScheduleSelectedActiveOasisCommand, v => v.ScheduleSelectedActiveOasisButton).DisposeWith(d);
+                this.BindCommand(ViewModel, vm => vm.ScheduleSelectedCheckOasisCommand, v => v.ScheduleSelectedCheckOasisButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.ScheduleDeactiveOasisCommand, v => v.ScheduleDeactiveOasisButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.ScheduleActiveOasisCommand, v => v.ScheduleActiveOasisButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.ScheduleCheckOasisCommand, v => v.ScheduleCheckOasisButton).DisposeWith(d);

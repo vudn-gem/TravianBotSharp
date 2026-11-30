@@ -170,6 +170,9 @@
                                         ToolTip="Check all targets: activate empty or safe allowed-animal oasis; deactivate unsafe oasis" />
                                 <TextBlock Text="Schedule one oasis task per farm list. Other queued tasks can run between lists."
                                            TextWrapping="Wrap" Margin="10,4" />
+                                <Button x:Name="ScheduleSelectedDeactiveOasisButton" Content="Add selected farm list: deactive oasis" Margin="10" />
+                                <Button x:Name="ScheduleSelectedActiveOasisButton" Content="Add selected farm list: active oasis" Margin="10" />
+                                <Button x:Name="ScheduleSelectedCheckOasisButton" Content="Add selected farm list: check oasis" Margin="10" />
                                 <Button x:Name="ScheduleDeactiveOasisButton" Content="Schedule deactive oasis for all farm lists" Margin="10" />
                                 <Button x:Name="ScheduleActiveOasisButton" Content="Schedule active oasis for all farm lists" Margin="10" />
                                 <Button x:Name="ScheduleCheckOasisButton" Content="Schedule check oasis for all farm lists" Margin="10" />
