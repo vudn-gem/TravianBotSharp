@@ -6,6 +6,11 @@
 - **Default settings for new village**: default village settings template.
 - **Default building list for new village**: default build job template.
 
+Village settings and build jobs are different `.tbs` formats. Use **Settings ->
+Export** files for the default village settings template. **Build -> Export**
+files contain building jobs and slot locations; importing those uses the Build
+tab's slot matching and random fallback for unmatched slots.
+
 ## step-by-step
 
 1. On the left panel, click one of the default template buttons.

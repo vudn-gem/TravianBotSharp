@@ -443,14 +443,22 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
                 return;
             }
 
-            var confirm = await _dialogService.SendConfirm("Warning", "TBS will remove resource field build job if its position doesn't match with current village.");
+            var confirm = await _dialogService.SendConfirm("Information",
+                "TBS will preserve matching slots and choose a random compatible slot only when a match is unavailable. Jobs without a compatible slot will be skipped. Continue?");
             if (!confirm) return;
-
-            var shuffle = await _dialogService.SendConfirm("Warning", "Do you want to random building location?");
 
             using var context = _contextFactory.CreateDbContext();
 
-            var fixedJobs = context.FixJobs(VillageId, jobs, shuffle);
+            List<JobDto> fixedJobs;
+            try
+            {
+                fixedJobs = context.FixJobs(VillageId, jobs);
+            }
+            catch (JsonException)
+            {
+                await _dialogService.SendMessage("Warning", "Invalid building job in file.");
+                return;
+            }
             var count = context.Jobs
                 .Count(x => x.VillageId == VillageId.Value);
 
@@ -466,6 +474,8 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
 
             context.AddRange(additionJobs);
             context.SaveChanges();
+            await _dialogService.SendMessage("Information",
+                $"Imported {fixedJobs.Count} job(s); skipped {jobs.Count - fixedJobs.Count} job(s) with no compatible slot or an already completed level. Review the imported jobs.");
         }
 
         [ReactiveCommand(RunInBackground = true)]

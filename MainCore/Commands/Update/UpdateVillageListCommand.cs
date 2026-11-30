@@ -10,7 +10,8 @@ namespace MainCore.Commands.Update
         IDbContextFactory<AppDbContext> contextFactory,
         RxQueue rxQueue,
         TaskManager taskManager,
-        DefaultTemplatePathStore defaultTemplatePathStore)
+        DefaultTemplatePathStore defaultTemplatePathStore,
+        ILogger logger)
     {
         public sealed record Command(AccountId AccountId) : IAccountCommand;
 
@@ -82,7 +83,11 @@ namespace MainCore.Commands.Update
         {
             var path = defaultTemplatePathStore.Get().VillageSettingsPath;
             if (string.IsNullOrWhiteSpace(path)) return;
-            if (!File.Exists(path)) return;
+            if (!File.Exists(path))
+            {
+                logger.Warning("Default village settings template not found: {Path}", path);
+                return;
+            }
 
             try
             {
@@ -94,9 +99,9 @@ namespace MainCore.Commands.Update
                 settings.Remove(VillageSettingEnums.Tribe);
                 context.SaveVillageSetting(villageId, settings);
             }
-            catch
+            catch (Exception exception)
             {
-                // Ignore
+                logger.Warning(exception, "Failed to apply default village settings template {Path}", path);
             }
         }
     }
