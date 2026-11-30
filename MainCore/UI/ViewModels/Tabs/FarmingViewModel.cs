@@ -463,6 +463,18 @@ namespace MainCore.UI.ViewModels.Tabs
         }
 
         [ReactiveCommand(RunInBackground = true)]
+        private async Task DeactivateAllFarmLists()
+        {
+            using var context = _contextFactory.CreateDbContext();
+            var deactivatedCount = context.FarmLists
+                .Where(x => x.AccountId == AccountId.Value && x.IsActive)
+                .ExecuteUpdate(x => x.SetProperty(farm => farm.IsActive, false));
+
+            await FarmsModifiedCommand.Execute(new FarmsModified(AccountId));
+            await _dialogService.SendMessage("Information", $"Deactivated {deactivatedCount} farm list(s)");
+        }
+
+        [ReactiveCommand(RunInBackground = true)]
         private Dictionary<AccountSettingEnums, int> LoadSetting(AccountId accountId)
         {
             using var context = _contextFactory.CreateDbContext();

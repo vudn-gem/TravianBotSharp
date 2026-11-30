@@ -25,6 +25,7 @@ namespace WPFUI.Views.Tabs
                 this.BindCommand(ViewModel, vm => vm.StartCommand, v => v.StartButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.StopCommand, v => v.StopButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.ActiveFarmListCommand, v => v.ActiveButton).DisposeWith(d);
+                this.BindCommand(ViewModel, vm => vm.DeactivateAllFarmListsCommand, v => v.DeactivateAllButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.UpdateFarmListCommand, v => v.Load).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.DeactiveOasisCommand, v => v.DeactiveOasisButton).DisposeWith(d);
                 this.BindCommand(ViewModel, vm => vm.ActiveOasisCommand, v => v.ActiveOasisButton).DisposeWith(d);

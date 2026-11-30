@@ -7,6 +7,7 @@
 3. Click **Load farmlist**.
 4. Click a farm list from the left list.
 5. Click the middle **Active/Deactive** button to toggle it.
+   Use **Deactivate all farm lists** to disable every list for the selected account.
 6. Set **Start farm delay** range.
 7. Optional: enable **Use Start all button (ignore active settings)**.
 8. Click **Save**.

@@ -48,6 +48,8 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel VerticalAlignment="Center" Margin="10">
                     <Button x:Name="ActiveButton" Margin="10" />
+                    <Button x:Name="DeactivateAllButton" Content="Deactivate all farm lists" Margin="10"
+                            ToolTip="Deactivate every farm list for this account" />
                     <GroupBox x:Name="OasisSettingsGroup" Header="Selected farm list oasis settings" Margin="10,0,10,10">
                         <StackPanel Margin="8">
                             <StackPanel Orientation="Horizontal">
