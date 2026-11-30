@@ -72,6 +72,13 @@ activate this list in **Farming -> Farming** after Deactive oasis, Active oasis,
 or Check oasis completes successfully (including scans queued through Telegram).
 Already-active lists are left unchanged. This option is off by default and does
 not queue Start farming or send raids.
+
+The three **Schedule ... oasis for all farm lists** buttons queue one oasis task
+per farm list in ID order. Each next list is queued only after the previous task
+finishes, so other queued tasks can run between lists. The schedule stops if a
+list task fails. After all lists complete successfully, TBS enables and saves
+**Use Start all button (ignore active settings)** for the account.
+
 Check oasis, Clear oasis and Hero clear oasis middle-click the target link to
 open a temporary tab without triggering the farm page's map dialog. They use
 the account's configured click delay range after opening the tab, before

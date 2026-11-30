@@ -11,11 +11,12 @@ namespace MainCore.Tasks
         RxQueue rxQueue)
     {
         public sealed class Task(AccountId accountId, FarmId farmId, bool activate = false, bool synchronize = false,
-            string? farmName = null) : AccountTask(accountId)
+            string? farmName = null, Guid? scheduleId = null) : AccountTask(accountId)
         {
             public FarmId FarmId { get; } = farmId;
             public bool Activate { get; } = activate;
             public bool Synchronize { get; } = synchronize;
+            public Guid? ScheduleId { get; } = scheduleId;
             protected override string TaskName => $"{(Synchronize ? "Check" : Activate ? "Activate" : "Deactive")} oasis in farm list {farmName ?? FarmId.Value.ToString()}";
             public override string Key => $"{AccountId}_{FarmId.Value}_{(Synchronize ? "Check" : Activate.ToString())}";
             public override bool CanStart(AppDbContext context) =>

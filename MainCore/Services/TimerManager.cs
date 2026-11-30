@@ -310,6 +310,17 @@ namespace MainCore.Services
                 }
             }
 
+            if (task is CheckFarmTargetOasisTask.Task scheduledOasisTask &&
+                !wasCanceled && poliResult.Exception is not OperationCanceledException)
+            {
+                var succeeded = poliResult.Exception is null && poliResult.Result?.IsSuccess == true;
+                var error = poliResult.Exception?.Message ??
+                    (poliResult.Result is { IsFailed: true } failedResult
+                        ? string.Join(Environment.NewLine, failedResult.Reasons.Select(reason => reason.Message))
+                        : null);
+                _taskManager.CompleteFarmOasisSchedule(scheduledOasisTask, succeeded, error);
+            }
+
             using var context = _contextFactory.CreateDbContext();
             var delay = context.ByName(accountId, AccountSettingEnums.TaskDelayMin, AccountSettingEnums.TaskDelayMax);
             await Task.Delay(delay);

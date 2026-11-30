@@ -16,6 +16,21 @@ namespace MainCore.Services
     {
         private readonly ConcurrentDictionary<AccountId, AccountSchedulerActor> _actors = [];
         private readonly ConcurrentDictionary<AccountId, List<ConquestTask.Task>> _conquestHistory = [];
+        private readonly object _farmOasisScheduleLock = new();
+        private readonly Dictionary<AccountId, FarmOasisScheduleRun> _farmOasisSchedules = [];
+
+        private sealed class FarmOasisScheduleRun(
+            Guid id,
+            bool activate,
+            bool synchronize,
+            (FarmId Id, string Name)[] farms)
+        {
+            public Guid Id { get; } = id;
+            public bool Activate { get; } = activate;
+            public bool Synchronize { get; } = synchronize;
+            public (FarmId Id, string Name)[] Farms { get; } = farms;
+            public int NextFarmIndex { get; set; } = 1;
+        }
 
         private void SaveConquest(ConquestTask.Task task)
         {
@@ -127,6 +142,119 @@ namespace MainCore.Services
             var actor = GetActor(task.AccountId);
             actor.Add(task, first);
             rxQueue.Enqueue(new TasksModified(task.AccountId));
+        }
+
+        public string? ScheduleFarmOasis(AccountId accountId, bool activate, bool synchronize)
+        {
+            (FarmId Id, string Name)[] farms;
+            using (var context = contextFactory.CreateDbContext())
+            {
+                var farmLists = context.FarmLists
+                    .Where(x => x.AccountId == accountId.Value)
+                    .OrderBy(x => x.Id)
+                    .Select(x => new
+                    {
+                        x.Id,
+                        x.Name,
+                        HasSettings = context.FarmOasisSettings.Any(setting => setting.FarmId == x.Id),
+                    })
+                    .ToList();
+                if (farmLists.Count == 0)
+                    return "No farm lists found for this account.";
+                var missingSettings = farmLists.Where(x => !x.HasSettings).Select(x => x.Name).ToList();
+                if (missingSettings.Count > 0)
+                    return $"Oasis settings are missing for: {string.Join(", ", missingSettings)}.";
+                farms = farmLists.Select(x => (new FarmId(x.Id), x.Name)).ToArray();
+            }
+
+            lock (_farmOasisScheduleLock)
+            {
+                if (_farmOasisSchedules.ContainsKey(accountId))
+                    return "An oasis schedule is already running for this account.";
+
+                if (GetTaskList(accountId).OfType<CheckFarmTargetOasisTask.Task>().Any())
+                    return "An oasis task is already queued for this account.";
+
+                var scheduleId = Guid.NewGuid();
+                var run = new FarmOasisScheduleRun(scheduleId, activate, synchronize, farms);
+                _farmOasisSchedules.Add(accountId, run);
+                Add(CreateScheduledFarmOasisTask(accountId, run, 0));
+            }
+
+            return null;
+        }
+
+        public void CompleteFarmOasisSchedule(
+            CheckFarmTargetOasisTask.Task task, bool succeeded, string? error = null)
+        {
+            if (task.ScheduleId is not { } scheduleId) return;
+
+            CheckFarmTargetOasisTask.Task? nextTask = null;
+            FarmOasisScheduleCompleted? notification = null;
+            lock (_farmOasisScheduleLock)
+            {
+                if (!_farmOasisSchedules.TryGetValue(task.AccountId, out var run) ||
+                    run.Id != scheduleId)
+                    return;
+
+                if (!succeeded)
+                {
+                    _farmOasisSchedules.Remove(task.AccountId);
+                    notification = new(task.AccountId, false,
+                        $"Oasis schedule stopped at {task.Description}: {error ?? "task failed"}");
+                }
+                else if (run.NextFarmIndex < run.Farms.Length)
+                {
+                    nextTask = CreateScheduledFarmOasisTask(task.AccountId, run, run.NextFarmIndex);
+                    run.NextFarmIndex++;
+                }
+                else
+                {
+                    _farmOasisSchedules.Remove(task.AccountId);
+                    SaveUseStartAllButton(task.AccountId);
+                    notification = new(task.AccountId, true,
+                        "Oasis schedule completed. Use Start all button is now enabled.");
+                }
+            }
+
+            if (nextTask is not null)
+            {
+                Add(nextTask);
+            }
+            else if (notification is not null)
+            {
+                rxQueue.Enqueue(notification);
+            }
+        }
+
+        private static CheckFarmTargetOasisTask.Task CreateScheduledFarmOasisTask(
+            AccountId accountId, FarmOasisScheduleRun run, int index)
+        {
+            var farm = run.Farms[index];
+            return new CheckFarmTargetOasisTask.Task(
+                accountId, farm.Id, run.Activate, run.Synchronize, farm.Name, run.Id);
+        }
+
+        private void SaveUseStartAllButton(AccountId accountId)
+        {
+            using var context = contextFactory.CreateDbContext();
+            var setting = context.AccountsSetting.SingleOrDefault(x =>
+                x.AccountId == accountId.Value &&
+                x.Setting == AccountSettingEnums.UseStartAllButton);
+            if (setting is null)
+            {
+                context.AccountsSetting.Add(new AccountSetting
+                {
+                    AccountId = accountId.Value,
+                    Setting = AccountSettingEnums.UseStartAllButton,
+                    Value = 1,
+                });
+            }
+            else
+            {
+                setting.Value = 1;
+            }
+            context.SaveChanges();
         }
 
         public bool TryAdd<T>(T task) where T : AccountTask
@@ -248,6 +376,10 @@ namespace MainCore.Services
 
         public void Clear(AccountId accountId)
         {
+            lock (_farmOasisScheduleLock)
+            {
+                _farmOasisSchedules.Remove(accountId);
+            }
             var queue = GetTaskQueue(accountId);
             lock (queue)
             {

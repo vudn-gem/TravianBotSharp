@@ -112,6 +112,17 @@ namespace MainCore.UI.ViewModels.Tabs
                 .Throttle(TimeSpan.FromMilliseconds(1000), RxSchedulers.TaskpoolScheduler)
                 .ObserveOn(RxSchedulers.TaskpoolScheduler)
                 .InvokeCommand(LoadFarmListCommand);
+
+            rxQueue.GetObservable<FarmOasisScheduleCompleted>()
+                .Where(notification => notification.AccountId == AccountId)
+                .ObserveOn(RxSchedulers.MainThreadScheduler)
+                .Subscribe(notification =>
+                {
+                    if (notification.Succeeded)
+                        AccountSettingInput.UseStartAllButton = true;
+                    _ = _dialogService.SendMessage(
+                        notification.Succeeded ? "Information" : "Warning", notification.Message);
+                });
         }
 
         [ReactiveCommand(RunInBackground = true)]
@@ -151,6 +162,36 @@ namespace MainCore.UI.ViewModels.Tabs
         private async Task CheckOasis()
         {
             await QueueOasisCheck(activate: false, synchronize: true);
+        }
+
+        [ReactiveCommand(RunInBackground = true)]
+        private async Task ScheduleDeactiveOasis()
+        {
+            await ScheduleFarmOasis(activate: false, synchronize: false);
+        }
+
+        [ReactiveCommand(RunInBackground = true)]
+        private async Task ScheduleActiveOasis()
+        {
+            await ScheduleFarmOasis(activate: true, synchronize: false);
+        }
+
+        [ReactiveCommand(RunInBackground = true)]
+        private async Task ScheduleCheckOasis()
+        {
+            await ScheduleFarmOasis(activate: false, synchronize: true);
+        }
+
+        private async Task ScheduleFarmOasis(bool activate, bool synchronize)
+        {
+            var error = _taskManager.ScheduleFarmOasis(AccountId, activate, synchronize);
+            if (error is not null)
+            {
+                await _dialogService.SendMessage("Warning", error);
+                return;
+            }
+            await _dialogService.SendMessage("Information",
+                $"Scheduled {(synchronize ? "check" : activate ? "activate" : "deactive")} oasis for all farm lists.");
         }
 
         private async Task QueueOasisCheck(bool activate, bool synchronize = false)
