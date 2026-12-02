@@ -163,6 +163,111 @@ namespace MainCore.Test
             }
         }
 
+        [Theory]
+        [InlineData(true, "skip", true, true, StatusEnums.Online)]
+        [InlineData(false, "skip", false, true, StatusEnums.Online)]
+        [InlineData(true, "rescheduled-skip", false, false, StatusEnums.Online)]
+        [InlineData(true, "success", true, true, StatusEnums.Online)]
+        [InlineData(false, "success", false, true, StatusEnums.Online)]
+        [InlineData(true, "rescheduled-success", false, false, StatusEnums.Online)]
+        [InlineData(true, "cancel", true, false, StatusEnums.Paused)]
+        [InlineData(false, "cancel", false, false, StatusEnums.Paused)]
+        [InlineData(true, "stop", true, false, StatusEnums.Paused)]
+        [InlineData(true, "manual-skip", false, true, StatusEnums.Online)]
+        [InlineData(true, "manual-success", false, true, StatusEnums.Online)]
+        [InlineData(true, "manual-cancel", false, false, StatusEnums.Paused)]
+        [InlineData(true, "manual-stop", false, false, StatusEnums.Paused)]
+        [InlineData(true, "removed-skip", false, true, StatusEnums.Online)]
+        [InlineData(true, "removed-success", false, true, StatusEnums.Online)]
+        [InlineData(true, "removed-cancel", false, true, StatusEnums.Paused)]
+        public async Task FarmAutoStopUsesSharedSettingWithoutChangingQueueBehavior(
+            bool enabled, string outcome, bool expectedNotification, bool expectedRemoval, StatusEnums expectedStatus)
+        {
+            _connection.Open();
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).Options;
+            using (var context = new AppDbContext(options))
+            {
+                context.Database.EnsureCreated();
+                context.Accounts.Add(new Account { Id = 1, Username = "test", Server = "https://example.com" });
+                context.AccountsSetting.AddRange(
+                    new AccountSetting { AccountId = 1, Setting = AccountSettingEnums.EnableBotStopNotifications, Value = enabled ? 1 : 0 },
+                    new AccountSetting { AccountId = 1, Setting = AccountSettingEnums.TaskDelayMin, Value = 0 },
+                    new AccountSetting { AccountId = 1, Setting = AccountSettingEnums.TaskDelayMax, Value = 1 });
+                context.SaveChanges();
+            }
+            var factory = Substitute.For<IDbContextFactory<AppDbContext>>();
+            factory.CreateDbContext().Returns(_ => new AppDbContext(options));
+            var logger = Substitute.For<Serilog.ILogger>();
+            var browser = Substitute.For<IChromeBrowser>();
+            browser.Logger.Returns(logger);
+            browser.Screenshot().Returns(Task.FromResult("screenshot.png"));
+            var handler = Substitute.For<IHandler<StartFarmListTask.Task, Result>>();
+            var accountId = new AccountId(1);
+            var outbox = new ReportNotificationOutbox(Path.Combine(_directory, "outbox.db"));
+            var rxQueue = new RxQueue(factory);
+            var manager = new TaskManager(rxQueue, factory, logger,
+                new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
+            var queue = manager.GetTaskQueue(accountId);
+            queue.Status = StatusEnums.Online;
+            var task = new StartFarmListTask.Task(accountId);
+            queue.Tasks.Add(task);
+            handler.HandleAsync(Arg.Any<StartFarmListTask.Task>(), Arg.Any<CancellationToken>())
+                .Returns(_ =>
+                {
+                    if (outcome.StartsWith("manual-", StringComparison.Ordinal))
+                        queue.CancellationTokenSource!.Cancel();
+                    if (outcome.StartsWith("rescheduled-", StringComparison.Ordinal))
+                        task.ExecuteAt = DateTime.Now.AddMinutes(10);
+                    if (outcome.StartsWith("removed-", StringComparison.Ordinal))
+                        manager.Remove<StartFarmListTask.Task>(accountId);
+                    Result result = outcome switch
+                    {
+                        "skip" or "rescheduled-skip" or "manual-skip" or "removed-skip" => Skip.Error.WithError("private diagnostic"),
+                        "cancel" or "manual-cancel" or "removed-cancel" => Cancel.Error,
+                        "stop" or "manual-stop" => Stop.Error.WithError("private diagnostic"),
+                        _ => Result.Ok(),
+                    };
+                    return ValueTask.FromResult(result);
+                });
+            using var provider = new ServiceCollection()
+                .AddScoped<DataService>()
+                .AddScoped(_ => new AppDbContext(options))
+                .AddSingleton(browser)
+                .AddSingleton(handler)
+                .BuildServiceProvider();
+            var timer = new TimerManager(manager,
+                new CustomServiceScopeFactory(provider.GetRequiredService<IServiceScopeFactory>()),
+                rxQueue, factory, new BotStopNotifier(factory, outbox, logger), logger);
+
+            await timer.Execute(accountId);
+            await timer.Execute(accountId);
+
+            queue.Status.ShouldBe(expectedStatus);
+            queue.Tasks.Contains(task).ShouldBe(!expectedRemoval);
+            var notification = outbox.GetNext(DateTime.UtcNow);
+            if (expectedNotification)
+            {
+                notification.ShouldNotBeNull();
+                notification.AccountId.ShouldBe(accountId.Value);
+                notification.Text.ShouldContain(outcome == "stop"
+                    ? "Bot paused due to an error" : "Farm list stopped automatically");
+                notification.Text.ShouldContain("Account: test");
+                notification.Text.ShouldContain("Server: example.com");
+                notification.Text.ShouldContain(task.Description);
+                notification.Text.ShouldContain(outcome switch
+                {
+                    "skip" => "Farm task skipped; no next run was scheduled",
+                    "success" => "Farm task completed; no next run was scheduled",
+                    "cancel" => "Farm task canceled",
+                    _ => "Task failed",
+                });
+                notification.Text.ShouldNotContain("private diagnostic");
+                outbox.Complete(notification.Id);
+                outbox.GetNext(DateTime.UtcNow).ShouldBeNull();
+            }
+            else notification.ShouldBeNull();
+        }
+
         [Fact]
         public void NotificationSettingIsIndependentPerAccount()
         {

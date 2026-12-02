@@ -170,11 +170,13 @@ namespace MainCore.Services
             ///===========================================================///
 
             bool wasCanceled;
+            bool notifyFarmStop;
             lock (taskQueue)
             {
                 task.Stage = StageEnums.Waiting;
                 taskQueue.IsExecuting = false;
                 wasCanceled = cts.IsCancellationRequested;
+                notifyFarmStop = task is StartFarmListTask.Task && !wasCanceled && taskQueue.Tasks.Contains(task);
                 cts.Dispose();
                 taskQueue.CancellationTokenSource = null;
             }
@@ -286,6 +288,13 @@ namespace MainCore.Services
                                 logger.Warning("Hero clear oasis task canceled: {Errors}",
                                     string.Join(Environment.NewLine, result.Reasons.Select(reason => reason.Message)));
                             _taskManager.Remove(accountId, task);
+                            if (notifyFarmStop)
+                            {
+                                logger.Warning("Farm list task removed without scheduling another run: {Errors}",
+                                    string.Join(Environment.NewLine, result.Reasons.Select(reason => reason.Message)));
+                                _botStopNotifier.NotifyFarmStopped(accountId, task.Description,
+                                    "Farm task skipped; no next run was scheduled");
+                            }
                         }
                         else
                         {
@@ -295,6 +304,8 @@ namespace MainCore.Services
                     else if (result.HasError<Cancel>())
                     {
                         _taskManager.SetStatus(accountId, StatusEnums.Paused);
+                        if (notifyFarmStop)
+                            _botStopNotifier.NotifyFarmStopped(accountId, task.Description, "Farm task canceled");
                     }
                 }
                 else
@@ -302,6 +313,12 @@ namespace MainCore.Services
                     if (task.ExecuteAt == cacheExecuteTime)
                     {
                         _taskManager.Remove(accountId, task);
+                        if (notifyFarmStop)
+                        {
+                            logger.Warning("Farm list task completed without scheduling another run");
+                            _botStopNotifier.NotifyFarmStopped(accountId, task.Description,
+                                "Farm task completed; no next run was scheduled");
+                        }
                     }
                     else
                     {

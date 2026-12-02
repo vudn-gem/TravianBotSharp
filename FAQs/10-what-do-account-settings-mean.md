@@ -74,8 +74,14 @@
 
 **Notify when bot stops due to an error (Telegram)** is a per-account switch,
 off by default. It queues an alert when a task failure or unexpected scheduler
-error pauses the account. Manual pause, logout, and tasks canceled without
-pausing the account do not send an alert. The message includes the account,
+error pauses the account. It also alerts when **Start farm list** is automatically
+removed because it skips or completes without scheduling another run, or cancels
+without a user cancellation request. A skip that schedules another run does not
+alert. These farm alerts do not change the existing task-removal or pause behavior.
+Manual pause, Stop farming (including Telegram `/stop_farm`), logout/restart,
+and the normal removal of farming during scheduled sleep do not send this alert.
+Other tasks canceled without pausing the account do not send an alert.
+The message includes the account,
 server host, task name, error category and detection time; consult the TBS logs
 for details. A later error after resuming generates a new alert.
 

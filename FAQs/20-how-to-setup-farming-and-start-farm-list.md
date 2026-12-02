@@ -18,6 +18,11 @@
 
 - If Start does nothing, check if at least one list is active (when Start all option is off).
 - Use safe delay ranges to reduce repeated fast actions.
+- Enable **Notify when bot stops due to an error (Telegram)** in account settings
+  to receive an alert if the farm task automatically stops or is removed without
+  another run scheduled (for example, no active farm lists with Start all off).
+  Configure and save Telegram credentials first. Manual Stop and scheduled sleep
+  do not trigger this alert; check the Debug log for the detailed stop reason.
 
 When returning during Clear oasis or Hero clear oasis, TBS clicks the Farm List
 tab if the current page is the Rally Point; otherwise it uses the Farm List

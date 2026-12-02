@@ -12,6 +12,16 @@ namespace MainCore.Services
     {
         public void Notify(AccountId accountId, string taskName, string reason)
         {
+            Queue(accountId, taskName, reason, "Bot paused due to an error");
+        }
+
+        public void NotifyFarmStopped(AccountId accountId, string taskName, string reason)
+        {
+            Queue(accountId, taskName, reason, "Farm list stopped automatically");
+        }
+
+        private void Queue(AccountId accountId, string taskName, string reason, string title)
+        {
             try
             {
                 using var context = contextFactory.CreateDbContext();
@@ -28,7 +38,7 @@ namespace MainCore.Services
 
                 var server = Uri.TryCreate(account.Server, UriKind.Absolute, out var uri) ? uri.Host : "(unknown)";
                 outbox.Enqueue(accountId,
-                    $"[TBS] Bot paused due to an error\nAccount: {Limit(account.Username, 200)} (ID {accountId.Value})\nServer: {Limit(server, 200)}\nTask: {Limit(taskName, 300)}\nReason: {reason}\nCheck the TBS logs for details.\nDetected: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
+                    $"[TBS] {title}\nAccount: {Limit(account.Username, 200)} (ID {accountId.Value})\nServer: {Limit(server, 200)}\nTask: {Limit(taskName, 300)}\nReason: {reason}\nCheck the TBS logs for details.\nDetected: {DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss zzz}");
             }
             catch (Exception ex) when (ex is DbException or DbUpdateException or IOException or UnauthorizedAccessException)
             {
