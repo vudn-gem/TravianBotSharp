@@ -35,8 +35,7 @@
                 <StackPanel>
                     <DockPanel>
                         <Button Content="Delete wave" DockPanel.Dock="Right" Margin="4" Padding="10,4"
-                                Command="{Binding DataContext.RemoveWaveCommand, RelativeSource={RelativeSource AncestorType={x:Type v:ConquestTab}}}"
-                                CommandParameter="{Binding}" />
+                                Click="DeleteWaveButton_Click" />
                         <TextBlock Text="{Binding Number, StringFormat='Wave {0}'}" FontWeight="SemiBold" Margin="4" />
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding Troops}">
@@ -88,7 +87,7 @@
     <Grid Background="#FFE5E5E5">
         <Border Margin="8" Padding="12" Style="{DynamicResource Box}">
                 <TabControl x:Name="ConquestSections">
-                    <TabItem Header="Plan attack">
+                    <TabItem x:Name="PlanAttackTab" Header="Plan attack">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="8">
                     <TextBlock Margin="0,0,0,10"
@@ -155,6 +154,8 @@
                         <StackPanel Grid.Row="4" Grid.Column="1" Margin="4">
                             <TextBlock Text="Network delay (seconds)" />
                             <TextBox x:Name="DelaySeconds" />
+                            <Button x:Name="TestNetworkDelayButton" Content="Test delay (real 1-troop attack)"
+                                    HorizontalAlignment="Left" Margin="0,6,0,0" Padding="12,5" />
                         </StackPanel>
                     </Grid>
                     <TextBlock Margin="4,12,4,4"
@@ -180,10 +181,12 @@
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
-                    <TabItem Header="Manage tasks">
+                    <TabItem x:Name="ManageTasksTab" Header="Manage tasks">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="8">
                     <TextBlock Text="Saved Conquest tasks" FontWeight="SemiBold" Margin="4,4,4,4" />
+                    <Button x:Name="AddNewTaskButton" Content="Add new task" HorizontalAlignment="Right"
+                            Margin="4" Padding="14,6" Click="AddNewTaskButton_Click" />
                     <DataGrid x:Name="ConquestTasks" AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" SelectionMode="Single" Height="230"
                               HorizontalScrollBarVisibility="Auto">
@@ -207,6 +210,7 @@
                         <Button x:Name="DeleteConquestButton" Content="Delete selected" Margin="4" Padding="14,6" />
                         <Button x:Name="DeleteAllConquestsButton" Content="Delete all tasks" Margin="4" Padding="14,6" />
                         <Button x:Name="CancelConquestButton" Content="Cancel selected" Margin="4" Padding="14,6" />
+                        <Button x:Name="CancelAllConquestsButton" Content="Cancel all tasks" Margin="4" Padding="14,6" />
                     </StackPanel>
                     <TextBlock Text="Selected task waves" FontWeight="SemiBold" Margin="4,12,4,4" />
                     <TextBlock Margin="4" TextWrapping="Wrap"

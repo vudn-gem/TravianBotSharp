@@ -184,7 +184,19 @@ are updated automatically. Select a task under **Saved Conquest tasks** to edit,
 add, or delete its waves in **Selected task waves**, then save the changes.
 Queued task waves can only be changed while the task is waiting and before its
 first preparation attempt; saving updates the persisted plan.
-The Conquest page separates **Plan attack** from **Manage tasks**. Select a
+The Conquest page opens **Manage tasks** first and keeps **Plan attack** in a
+separate section. Choose **Add new task** to open a reset plan form with the
+currently selected village (or the first available village) and default timing
+and troop settings.
+Use **Test delay** to measure the final Confirm request after entering target
+coordinates. It sends a real one-troop normal attack using the first available
+non-Catapult, non-Hero troop, so the troop may be lost. The result is request-to-
+response time, including server processing and round-trip network time; it is
+not an exact one-way delay and does not automatically change the Network delay
+field. The result and application log include the initial Send request and
+Confirm-form readiness times, TBS final-Confirm click and request/response times,
+and when the outgoing attack row is observed on the Rally Point overview.
+Select a
 waiting, canceled, skipped, or expired task and choose **Edit selected** to load
 its settings into the plan form; **Confirm task update** replaces the original
 saved plan and schedules the revised attack. **Duplicate selected** loads the
@@ -225,7 +237,9 @@ preparation/send/arrival times, status, attempt count, and the last error.
 Select a row and use **Cancel selected** to remove a scheduled task or cancel
 preparation, the send-time wait, or the retry delay. Its dedicated tab is closed
 before execution finishes, and the account continues with its next task without
-being paused. Cancel is separate from the account's Pause button.
+being paused. **Cancel all tasks**, next to **Cancel selected**, applies the same
+cancellation to every scheduled Conquest task while retaining them in saved
+history. Cancel is separate from the account's Pause button.
 Tasks locked for confirmation (five seconds before send) cannot be canceled;
 an uncertain outcome is shown as **Check in game** and must not be resent.
 Plans, wave counts/targets, attempt counts, cancellation, and history are saved

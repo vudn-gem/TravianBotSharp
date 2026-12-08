@@ -51,6 +51,40 @@ namespace MainCore.Test
         }
 
         [Fact]
+        public void CancelAllCancelsEligibleTasksAndLeavesLockedTasksQueued()
+        {
+            var factory = Substitute.For<IDbContextFactory<AppDbContext>>();
+            var logger = Substitute.For<Serilog.ILogger>();
+            var outbox = new ReportNotificationOutbox(Path.Combine(Path.GetTempPath(), $"tbs-unused-{Guid.NewGuid():N}.db"));
+            var manager = new TaskManager(new RxQueue(factory), factory, logger,
+                new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
+            var account = new AccountId(1);
+            var queue = manager.GetTaskQueue(account);
+            var waiting = CreateTask();
+            var executing = CreateTask();
+            executing.Stage = StageEnums.Executing;
+            var confirmationLocked = CreateTask();
+            confirmationLocked.ConfirmationAttempted = true;
+            queue.Tasks.AddRange([waiting, executing, confirmationLocked]);
+
+            var result = manager.CancelAllConquests(account);
+
+            result.Canceled.ShouldBe(2);
+            result.Skipped.ShouldBe(1);
+            waiting.Status.ShouldBe("Canceled");
+            waiting.IsFinished.ShouldBeTrue();
+            executing.Status.ShouldBe("Canceling");
+            executing.IsFinished.ShouldBeFalse();
+            confirmationLocked.Status.ShouldBe("Scheduled");
+            queue.Tasks.ShouldContain(executing);
+            queue.Tasks.ShouldContain(confirmationLocked);
+            queue.Tasks.ShouldNotContain(waiting);
+            waiting.CancelToken.IsCancellationRequested.ShouldBeTrue();
+            executing.CancelToken.IsCancellationRequested.ShouldBeTrue();
+            confirmationLocked.CancelToken.IsCancellationRequested.ShouldBeFalse();
+        }
+
+        [Fact]
         public void ConquestWavesCanOnlyBeUpdatedBeforeTaskStarts()
         {
             var factory = Substitute.For<IDbContextFactory<AppDbContext>>();

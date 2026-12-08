@@ -19,6 +19,7 @@ namespace MainCore.UI.ViewModels.Tabs
         private readonly IDbContextFactory<AppDbContext> _contextFactory;
         private readonly TaskManager _taskManager;
         private readonly DialogService _dialogService;
+        private readonly ChromeManager _chromeManager;
         private TribeEnums _originTribe;
         private TribeEnums _selectedTaskTribe;
         private ConquestTask.Task? _loadedTaskWaveTask;
@@ -74,6 +75,102 @@ namespace MainCore.UI.ViewModels.Tabs
         }
 
         [ReactiveCommand]
+        private async Task CancelAllConquests()
+        {
+            if (!_taskManager.HasScheduledConquests(AccountId))
+            {
+                await _dialogService.SendMessage("Information", "There are no scheduled conquest tasks to cancel.");
+                return;
+            }
+            if (!await _dialogService.SendConfirm("Cancel all conquest tasks",
+                "Cancel all scheduled conquest tasks? Canceled tasks remain in saved history. Tasks whose confirmation was already attempted cannot be canceled."))
+                return;
+
+            var result = _taskManager.CancelAllConquests(AccountId);
+            RefreshConquests();
+            if (result.Skipped > 0)
+                await _dialogService.SendMessage("Warning",
+                    $"Cancellation requested for {result.Canceled} task(s). {result.Skipped} task(s) could not be canceled because they are finished or confirmation is locked.");
+            else
+                await _dialogService.SendMessage("Information", $"Cancellation requested for {result.Canceled} task(s).");
+        }
+
+        [ReactiveCommand(RunInBackground = true)]
+        private async Task TestNetworkDelay()
+        {
+            if (AccountId == AccountId.Empty || Villages.SelectedItem is null)
+            {
+                await _dialogService.SendMessage("Warning", "Select an account and origin village first.");
+                return;
+            }
+            if (!TryParseCoordinate(TargetX, out var targetX) || !TryParseCoordinate(TargetY, out var targetY))
+            {
+                await _dialogService.SendMessage("Warning", "Enter valid target coordinates before testing network delay.");
+                return;
+            }
+            if (_taskManager.IsExecuting(AccountId))
+            {
+                await _dialogService.SendMessage("Warning", "Wait for the current account task to finish before running a delay test.");
+                return;
+            }
+            var villageId = new VillageId(Villages.SelectedItem.Id);
+            var villageName = Villages.SelectedItem.Content;
+            if (!await _dialogService.SendConfirm("Live network delay test",
+                $"This sends a REAL Attack: Normal with one available non-Catapult, non-Hero troop from {villageName} to ({targetX}|{targetY}). The troop may be lost. Continue?"))
+                return;
+
+            var browser = _chromeManager.Get(AccountId);
+            if (!browser.IsInitialized || browser.CurrentPage.IsClosed)
+            {
+                await _dialogService.SendMessage("Warning", "The selected account is not logged in.");
+                return;
+            }
+
+            try
+            {
+                var result = await ConquestDelayTester.Run(browser, villageId, targetX, targetY);
+                if (result.IsFailed)
+                {
+                    await _dialogService.SendMessage("Warning",
+                        string.Join(Environment.NewLine, result.Errors.Select(error => error.Message)));
+                    return;
+                }
+
+                var measurement = result.Value;
+                var rallyPointRows = measurement.RallyPointRows.Count == 0
+                    ? "No outgoing attack rows were detected."
+                    : string.Join(Environment.NewLine, measurement.RallyPointRows);
+                await _dialogService.SendMessage("Information",
+                    $"Attack sent using troop t{measurement.TroopIndex}. Timing details (local time):\n" +
+                    $"Send button clicked: {measurement.SendButtonClickedAt:yyyy-MM-dd HH:mm:ss.fff zzz}\n" +
+                    $"Send request ({measurement.SendRequestMethod ?? "not observed"}): {FormatLocalTime(measurement.SendRequestStartedAt)} -> server response {FormatLocalTime(measurement.SendResponseAt)} " +
+                    $"({FormatMilliseconds(measurement.SendRequestLatency)}; request to Confirm form ready {FormatMilliseconds(measurement.SendToConfirmForm)})\n" +
+                    $"Confirm troop form ready: {measurement.ConfirmFormReadyAt:yyyy-MM-dd HH:mm:ss.fff zzz}\n" +
+                    $"Final Confirm clicked by TBS: {measurement.ConfirmClickAt:yyyy-MM-dd HH:mm:ss.fff zzz}\n" +
+                    $"Confirm request ({measurement.ConfirmRequestMethod ?? "not observed"}): {FormatLocalTime(measurement.ConfirmRequestStartedAt)} -> server response {FormatLocalTime(measurement.ConfirmResponseAt)} " +
+                    $"({FormatMilliseconds(measurement.ConfirmRequestLatency)} request-to-response)\n" +
+                    $"Rally Point row matching the target observed: {FormatLocalTime(measurement.RallyPointDisplayedAt)} " +
+                    $"({FormatMilliseconds(measurement.ConfirmToRallyPoint)} after Confirm click)\n" +
+                    $"Rally Point rows:\n{rallyPointRows}\n\n" +
+                    "Request-to-response includes server processing and round-trip network time; it is not one-way latency. " +
+                    "The Network delay field was not changed automatically.");
+            }
+            catch (Exception ex) when (ex is PlaywrightException or TimeoutException or UriFormatException)
+            {
+                await _dialogService.SendMessage("Warning",
+                    $"The test could not verify its result. Check the game before retrying. {ex.Message}");
+            }
+        }
+
+        private static string FormatLocalTime(DateTimeOffset? value) =>
+            value?.ToString("yyyy-MM-dd HH:mm:ss.fff zzz", CultureInfo.InvariantCulture) ?? "not observed";
+
+        private static string FormatMilliseconds(TimeSpan? value) =>
+            value is { } duration
+                ? $"{duration.TotalMilliseconds.ToString("F0", CultureInfo.InvariantCulture)} ms"
+                : "not measured";
+
+        [ReactiveCommand]
         private async Task EditSelectedConquest()
         {
             var task = SelectedConquest?.Task;
@@ -111,6 +208,34 @@ namespace MainCore.UI.ViewModels.Tabs
             IsEditingConquest = false;
             ActionButtonText = "Action";
             PlanPreview = "Duplicated task loaded into the plan form. Update the arrival time before adding it.";
+        }
+
+        [ReactiveCommand]
+        private async Task AddNewTask()
+        {
+            if (Villages.Items.Count == 0)
+            {
+                await _dialogService.SendMessage("Warning", "Add or load a village before creating a conquest task.");
+                return;
+            }
+
+            _editingConquestTask = null;
+            IsEditingConquest = false;
+            ActionButtonText = "Action";
+            Villages.SelectedItem ??= Villages.Items[0];
+            TargetX = "";
+            TargetY = "";
+            ArrivalDate = DateTime.Today.AddDays(1);
+            ArrivalTime = "13:00:00";
+            SlowestTroopSpeed = ConquestTask.Task.DefaultSlowestTroopSpeed.ToString(CultureInfo.InvariantCulture);
+            BootsPercent = ConquestTask.Task.DefaultBootsPercent.ToString(CultureInfo.InvariantCulture);
+            ArtifactMultiplier = ConquestTask.Task.DefaultArtifactMultiplier.ToString(CultureInfo.InvariantCulture);
+            DelaySeconds = "0.4";
+            TroopWaves.Clear();
+            var wave = new ConquestWaveViewModel(1);
+            wave.SetTribe(_originTribe);
+            TroopWaves.Add(wave);
+            PlanPreview = "Choose target coordinates and enter troops to plan a new attack.";
         }
 
         [ReactiveCommand]
@@ -211,11 +336,13 @@ namespace MainCore.UI.ViewModels.Tabs
             IDbContextFactory<AppDbContext> contextFactory,
             TaskManager taskManager,
             DialogService dialogService,
-            RxQueue rxQueue)
+            RxQueue rxQueue,
+            ChromeManager chromeManager)
         {
             _contextFactory = contextFactory;
             _taskManager = taskManager;
             _dialogService = dialogService;
+            _chromeManager = chromeManager;
 
             LoadVillagesCommand
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
@@ -431,8 +558,7 @@ namespace MainCore.UI.ViewModels.Tabs
             TroopWaves.Add(wave);
         }
 
-        [ReactiveCommand]
-        private async Task RemoveWave(ConquestWaveViewModel wave)
+        public async Task RemoveWaveFromEditor(ConquestWaveViewModel wave)
         {
             if (TroopWaves.Remove(wave))
             {

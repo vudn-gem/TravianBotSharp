@@ -91,6 +91,35 @@ namespace MainCore.Services
             return true;
         }
 
+        public (int Canceled, int Skipped) CancelAllConquests(AccountId accountId)
+        {
+            var queue = GetTaskQueue(accountId);
+            var canceled = 0;
+            var skipped = 0;
+            lock (queue)
+            {
+                foreach (var task in queue.Tasks.OfType<ConquestTask.Task>().ToList())
+                {
+                    if (task.AccountId != accountId || !task.RequestCancel())
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    task.Status = task.Stage == StageEnums.Executing ? "Canceling" : "Canceled";
+                    if (task.Stage != StageEnums.Executing)
+                    {
+                        queue.Tasks.Remove(task);
+                        task.IsFinished = true;
+                    }
+                    task.Persist?.Invoke();
+                    canceled++;
+                }
+            }
+            if (canceled > 0) rxQueue.Enqueue(new TasksModified(accountId));
+            return (canceled, skipped);
+        }
+
         public bool CanEditConquestPlan(AccountId accountId, ConquestTask.Task task)
         {
             var queue = GetTaskQueue(accountId);
