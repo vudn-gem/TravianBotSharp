@@ -32,7 +32,7 @@ namespace MainCore.Tasks
 
             public int TargetX { get; }
             public int TargetY { get; }
-            public IReadOnlyList<ConquestWave> Waves { get; }
+            public IReadOnlyList<ConquestWave> Waves { get; private set; }
             public DateTime ArrivalAt { get; }
             public DateTime SendAt { get; }
             public double DelaySeconds { get; }
@@ -50,6 +50,9 @@ namespace MainCore.Tasks
             public string Target => $"({TargetX}|{TargetY})";
             public int WaveCount => Waves.Count;
             public bool IsFinished { get; set; }
+
+            internal void ReplaceWaves(IReadOnlyList<ConquestWave> waves) =>
+                Waves = Array.AsReadOnly(waves.ToArray());
 
             public bool RequestCancel()
             {

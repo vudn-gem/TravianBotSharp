@@ -20,6 +20,8 @@ namespace MainCore.UI.ViewModels.Tabs
         private readonly TaskManager _taskManager;
         private readonly DialogService _dialogService;
         private TribeEnums _originTribe;
+        private TribeEnums _selectedTaskTribe;
+        private ConquestTask.Task? _loadedTaskWaveTask;
 
         public ListBoxItemViewModel Villages { get; } = new();
         [Reactive]
@@ -28,10 +30,15 @@ namespace MainCore.UI.ViewModels.Tabs
         [Reactive]
         private ConquestTaskRow? _selectedConquest;
 
+        [Reactive]
+        private bool _canEditSelectedTaskWaves;
+
         public sealed record ConquestTaskRow(
             ConquestTask.Task Task, string Origin, string Target, int Waves,
             DateTime PrepareAt, DateTime SendAt, DateTime ArrivalAt,
             string Status, int Attempts, string LastError);
+
+        public ObservableCollection<ConquestWaveViewModel> TaskWaves { get; } = [];
 
         public void RefreshConquests()
         {
@@ -40,6 +47,8 @@ namespace MainCore.UI.ViewModels.Tabs
                 task, task.OriginName, task.Target, task.WaveCount, task.PrepareAt,
                 task.SendAt, task.ArrivalAt, task.Status, task.Attempts, task.LastError)).ToList();
             SelectedConquest = Conquests.FirstOrDefault(row => ReferenceEquals(row.Task, selected));
+            CanEditSelectedTaskWaves = SelectedConquest is { } row &&
+                _taskManager.CanEditConquestWaves(AccountId, row.Task);
         }
 
         [ReactiveCommand]
@@ -142,6 +151,9 @@ namespace MainCore.UI.ViewModels.Tabs
                 .Select(item => item?.Id ?? 0)
                 .InvokeCommand(LoadVillageDetailCommand);
 
+            this.WhenAnyValue(vm => vm.SelectedConquest)
+                .Subscribe(row => LoadSelectedTaskWaves(row?.Task));
+
             rxQueue.GetObservable<VillagesModified>()
                 .InvokeCommand(VillagesModifiedCommand);
 
@@ -164,6 +176,9 @@ namespace MainCore.UI.ViewModels.Tabs
             Villages.Load([]);
             Conquests = [];
             SelectedConquest = null;
+            CanEditSelectedTaskWaves = false;
+            TaskWaves.Clear();
+            _loadedTaskWaveTask = null;
             SetTroopTribe(TribeEnums.Any);
             OriginCoordinates = "";
             OriginX = 0;
@@ -219,6 +234,28 @@ namespace MainCore.UI.ViewModels.Tabs
             foreach (var wave in TroopWaves) wave.SetTribe(tribe);
         }
 
+        private void LoadSelectedTaskWaves(ConquestTask.Task? task)
+        {
+            if (ReferenceEquals(task, _loadedTaskWaveTask)) return;
+            _loadedTaskWaveTask = task;
+            TaskWaves.Clear();
+            if (task is null)
+            {
+                _selectedTaskTribe = TribeEnums.Any;
+                CanEditSelectedTaskWaves = false;
+                return;
+            }
+
+            using var context = _contextFactory.CreateDbContext();
+            _selectedTaskTribe = context.Villages.Any(village =>
+                village.Id == task.VillageId.Value && village.AccountId == AccountId.Value)
+                ? (TribeEnums)context.ByName(task.VillageId, VillageSettingEnums.Tribe)
+                : TribeEnums.Any;
+            foreach (var (wave, index) in task.Waves.Select((wave, index) => (wave, index)))
+                TaskWaves.Add(ConquestWaveViewModel.FromWave(wave, index + 1, _selectedTaskTribe));
+            CanEditSelectedTaskWaves = _taskManager.CanEditConquestWaves(AccountId, task);
+        }
+
         [ReactiveCommand]
         private async Task CalculatePlan()
         {
@@ -251,14 +288,121 @@ namespace MainCore.UI.ViewModels.Tabs
         }
 
         [ReactiveCommand]
+        private async Task RemoveWave(ConquestWaveViewModel wave)
+        {
+            if (TroopWaves.Remove(wave))
+            {
+                RenumberWaves(TroopWaves);
+                return;
+            }
+
+            if (!TaskWaves.Contains(wave)) return;
+            if (!CanEditTaskWavesNow())
+            {
+                await _dialogService.SendMessage("Warning",
+                    "Only a waiting conquest task that has not started can have its waves changed.");
+                return;
+            }
+            TaskWaves.Remove(wave);
+            RenumberWaves(TaskWaves);
+        }
+
+        [ReactiveCommand]
         private async Task CopyWave()
         {
+            if (TroopWaves.Count == 0)
+            {
+                await _dialogService.SendMessage("Warning", "Add a wave before copying.");
+                return;
+            }
             if (TroopWaves.Count >= ConquestWave.MaxWaves)
             {
                 await _dialogService.SendMessage("Warning", $"Wave Builder supports at most {ConquestWave.MaxWaves} waves.");
                 return;
             }
             TroopWaves.Add(TroopWaves[^1].Copy(TroopWaves.Count + 1));
+        }
+
+        [ReactiveCommand]
+        private async Task AddTaskWave()
+        {
+            if (!CanEditTaskWavesNow())
+            {
+                await _dialogService.SendMessage("Warning",
+                    "Only a waiting conquest task that has not started can have its waves changed.");
+                return;
+            }
+            if (TaskWaves.Count >= ConquestWave.MaxWaves)
+            {
+                await _dialogService.SendMessage("Warning", $"Wave Builder supports at most {ConquestWave.MaxWaves} waves.");
+                return;
+            }
+            var wave = new ConquestWaveViewModel(TaskWaves.Count + 1);
+            wave.SetTribe(_selectedTaskTribe);
+            TaskWaves.Add(wave);
+        }
+
+        [ReactiveCommand]
+        private async Task SaveTaskWaves()
+        {
+            var task = SelectedConquest?.Task;
+            if (task is null) return;
+            if (!CanEditTaskWavesNow())
+            {
+                await _dialogService.SendMessage("Warning",
+                    "Only a waiting conquest task that has not started can have its waves changed.");
+                return;
+            }
+
+            if (TaskWaves.Count is < 1 or > ConquestWave.MaxWaves)
+            {
+                await _dialogService.SendMessage("Warning",
+                    $"A conquest task must contain 1 to {ConquestWave.MaxWaves} waves.");
+                return;
+            }
+
+            var waves = new List<ConquestWave>();
+            foreach (var row in TaskWaves)
+            {
+                if (row.IsDraft)
+                {
+                    await _dialogService.SendMessage("Warning", $"Wave {row.Number} is empty. Add troops or remove the wave.");
+                    return;
+                }
+                var built = row.BuildWave();
+                if (built.IsFailed)
+                {
+                    await _dialogService.SendMessage("Warning",
+                        string.Join(Environment.NewLine, built.Errors.Select(error => error.Message)));
+                    return;
+                }
+                waves.Add(built.Value);
+            }
+
+            if (!_taskManager.UpdateConquestWaves(AccountId, task, waves))
+            {
+                CanEditSelectedTaskWaves = false;
+                await _dialogService.SendMessage("Warning",
+                    "This task is no longer waiting and its waves cannot be changed.");
+                return;
+            }
+
+            await _dialogService.SendMessage("Information", "Conquest waves saved.");
+            RefreshConquests();
+        }
+
+        private bool CanEditTaskWavesNow()
+        {
+            var task = SelectedConquest?.Task;
+            CanEditSelectedTaskWaves = task is not null &&
+                _taskManager.CanEditConquestWaves(AccountId, task);
+            return CanEditSelectedTaskWaves;
+        }
+
+        private static void RenumberWaves(IEnumerable<ConquestWaveViewModel> waves)
+        {
+            var number = 1;
+            foreach (var wave in waves) wave.SetNumber(number++);
         }
 
         [ReactiveCommand]

@@ -91,9 +91,13 @@ namespace MainCore.UI.ViewModels.UserControls
                 });
         }
 
-        public int Number { get; }
+        [Reactive]
+        private int _number;
+
         public IReadOnlyList<ConquestTroopInputViewModel> Troops { get; }
         private TribeEnums _tribe;
+
+        public void SetNumber(int number) => Number = number;
 
         public void SetTribe(TribeEnums tribe)
         {
@@ -143,6 +147,17 @@ namespace MainCore.UI.ViewModels.UserControls
             copy.CatapultTarget1 = CatapultTarget1;
             copy.CatapultTarget2 = CatapultTarget2;
             return copy;
+        }
+
+        public static ConquestWaveViewModel FromWave(ConquestWave wave, int number, TribeEnums tribe)
+        {
+            var viewModel = new ConquestWaveViewModel(number);
+            viewModel.SetTribe(tribe);
+            for (var index = 0; index < wave.Troops.Count; index++)
+                viewModel.Troops[index].Count = wave.Troops[index].ToString(CultureInfo.InvariantCulture);
+            viewModel.CatapultTarget1 = wave.CatapultTarget1;
+            viewModel.CatapultTarget2 = wave.CatapultTarget2;
+            return viewModel;
         }
     }
 }

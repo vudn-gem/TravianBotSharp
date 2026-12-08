@@ -179,6 +179,11 @@ remains empty. If Random is also unavailable, the task stops before confirming.
 
 **Calculate** previews the plan; **Action** queues a snapshot of non-draft waves.
 Later edits to the wave inputs do not change an already queued task.
+Use **Delete wave** in the editor to remove a draft or planned wave; wave numbers
+are updated automatically. Select a task under **Saved Conquest tasks** to edit,
+add, or delete its waves in **Selected task waves**, then save the changes.
+Queued task waves can only be changed while the task is waiting and before its
+first preparation attempt; saving updates the persisted plan.
 Conquest always selects **Attack: Normal**, never **Attack: Raid**. If the
 normal attack option is missing or disabled, the task stops before submitting.
 Additional waves use the Confirm page's **Add a wave**, then **Add as wave**.

@@ -101,6 +101,24 @@ namespace MainCore.Test
             row.Troops[0].Count.ShouldBe("19");
         }
 
+        [Fact]
+        public void WaveEditorCanLoadWaveAndRenumberRows()
+        {
+            var wave = new ConquestWave([19, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0], 4, 25);
+            var row = ConquestWaveViewModel.FromWave(wave, 3, TribeEnums.Romans);
+
+            row.Number.ShouldBe(3);
+            row.Troops[0].Count.ShouldBe("19");
+            row.Troops[7].Count.ShouldBe("20");
+            row.Troops[0].Label.ShouldContain("Legionnaire");
+            row.CatapultTarget1.ShouldBe(4);
+            row.CatapultTarget2.ShouldBe(25);
+
+            row.SetNumber(1);
+            row.Number.ShouldBe(1);
+            row.BuildWave().Value.Troops[0].ShouldBe(19);
+        }
+
         [Theory]
         [InlineData("-1")]
         [InlineData("1.5")]

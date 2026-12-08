@@ -50,6 +50,38 @@ namespace MainCore.Test
             task.RequestCancel().ShouldBeFalse();
         }
 
+        [Fact]
+        public void ConquestWavesCanOnlyBeUpdatedBeforeTaskStarts()
+        {
+            var factory = Substitute.For<IDbContextFactory<AppDbContext>>();
+            var logger = Substitute.For<Serilog.ILogger>();
+            var outbox = new ReportNotificationOutbox(Path.Combine(Path.GetTempPath(), $"tbs-unused-{Guid.NewGuid():N}.db"));
+            var manager = new TaskManager(new RxQueue(factory), factory, logger,
+                new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
+            var account = new AccountId(1);
+            var task = CreateTask();
+            manager.GetTaskQueue(account).Tasks.Add(task);
+            var replacement = new ConquestWave([20, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0], 4, 25);
+            var persisted = false;
+            task.Persist = () => persisted = true;
+
+            manager.CanEditConquestWaves(account, task).ShouldBeTrue();
+            manager.UpdateConquestWaves(account, task, [replacement]).ShouldBeTrue();
+            persisted.ShouldBeTrue();
+            task.Waves.Count.ShouldBe(1);
+            task.Waves[0].Troops[0].ShouldBe(20);
+            task.Waves[0].CatapultTarget1.ShouldBe(4);
+            task.Waves[0].CatapultTarget2.ShouldBe(25);
+
+            task.Stage = StageEnums.Executing;
+            manager.CanEditConquestWaves(account, task).ShouldBeFalse();
+            manager.UpdateConquestWaves(account, task, [CreateTask().Waves[0]]).ShouldBeFalse();
+            task.Stage = StageEnums.Waiting;
+            task.Attempts = 1;
+            manager.CanEditConquestWaves(account, task).ShouldBeFalse();
+            manager.UpdateConquestWaves(account, task, [CreateTask().Waves[0]]).ShouldBeFalse();
+        }
+
         private static ConquestTask.Task CreateTask() => new(
             new AccountId(1), new VillageId(2), 3, 4,
             [new ConquestWave([19, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])],

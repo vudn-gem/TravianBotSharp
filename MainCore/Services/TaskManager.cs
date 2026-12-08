@@ -91,6 +91,59 @@ namespace MainCore.Services
             return true;
         }
 
+        public bool CanEditConquestWaves(AccountId accountId, ConquestTask.Task task)
+        {
+            var queue = GetTaskQueue(accountId);
+            lock (queue)
+                return task.AccountId == accountId &&
+                    queue.Tasks.Contains(task) &&
+                    task.Stage == StageEnums.Waiting &&
+                    task.Attempts == 0 &&
+                    !task.ConfirmationAttempted &&
+                    !task.CancelRequested &&
+                    !task.IsFinished &&
+                    task.SendAt > DateTime.Now;
+        }
+
+        public bool UpdateConquestWaves(
+            AccountId accountId, ConquestTask.Task task, IReadOnlyList<ConquestWave> waves)
+        {
+            if (waves.Count is < 1 or > ConquestWave.MaxWaves ||
+                waves.Any(wave => wave.Validate().IsFailed))
+                return false;
+
+            var queue = GetTaskQueue(accountId);
+            lock (queue)
+            {
+                if (task.AccountId != accountId ||
+                    !queue.Tasks.Contains(task) ||
+                    task.Stage != StageEnums.Waiting ||
+                    task.Attempts != 0 ||
+                    task.ConfirmationAttempted ||
+                    task.CancelRequested ||
+                    task.IsFinished ||
+                    task.SendAt <= DateTime.Now)
+                    return false;
+
+                lock (task)
+                {
+                    var originalWaves = task.Waves;
+                    task.ReplaceWaves(waves);
+                    try
+                    {
+                        task.Persist?.Invoke();
+                    }
+                    catch
+                    {
+                        task.ReplaceWaves(originalWaves);
+                        throw;
+                    }
+                }
+            }
+            rxQueue.Enqueue(new TasksModified(accountId));
+            return true;
+        }
+
         public BaseTask? GetCurrentTask(AccountId accountId)
         {
             var tasks = GetTaskList(accountId);

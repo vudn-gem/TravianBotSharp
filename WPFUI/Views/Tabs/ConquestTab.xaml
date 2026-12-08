@@ -30,6 +30,60 @@
         <DataTemplate x:Key="TargetGroupHeader">
             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="4" />
         </DataTemplate>
+        <DataTemplate x:Key="ConquestWaveTemplate">
+            <Border BorderBrush="DarkGray" BorderThickness="1" Padding="6" Margin="4">
+                <StackPanel>
+                    <DockPanel>
+                        <Button Content="Delete wave" DockPanel.Dock="Right" Margin="4" Padding="10,4"
+                                Command="{Binding DataContext.RemoveWaveCommand, RelativeSource={RelativeSource AncestorType={x:Type v:ConquestTabBase}}}"
+                                CommandParameter="{Binding}" />
+                        <TextBlock Text="{Binding Number, StringFormat='Wave {0}'}" FontWeight="SemiBold" Margin="4" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Troops}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="11" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2">
+                                    <TextBlock Text="{Binding Label}" ToolTip="{Binding Label}"
+                                               TextWrapping="Wrap" TextAlignment="Center"
+                                               MinHeight="48" HorizontalAlignment="Center" />
+                                    <TextBox Text="{Binding Count, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             MinWidth="38" HorizontalContentAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <WrapPanel>
+                        <StackPanel>
+                            <TextBlock Text="Catapult target 1" Margin="4,4,4,0" />
+                            <ComboBox Style="{StaticResource CatapultTargetSelector}"
+                                      ItemsSource="{Binding Source={StaticResource CatapultTargets}}"
+                                      IsEnabled="{Binding HasCatapults}"
+                                      SelectedValue="{Binding CatapultTarget1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                <ComboBox.GroupStyle>
+                                    <GroupStyle HeaderTemplate="{StaticResource TargetGroupHeader}" />
+                                </ComboBox.GroupStyle>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Catapult target 2 (20+)" Margin="4,4,4,0" />
+                            <ComboBox Style="{StaticResource CatapultTargetSelector}"
+                                      ItemsSource="{Binding Source={StaticResource OptionalCatapultTargets}}"
+                                      IsEnabled="{Binding CanSelectSecondTarget}"
+                                      SelectedValue="{Binding CatapultTarget2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                <ComboBox.GroupStyle>
+                                    <GroupStyle HeaderTemplate="{StaticResource TargetGroupHeader}" />
+                                </ComboBox.GroupStyle>
+                            </ComboBox>
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </v:ConquestTabBase.Resources>
     <Grid Background="#FFE5E5E5">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -104,59 +158,8 @@
                                Text="Troop waves" />
                     <TextBlock Margin="4" TextWrapping="Wrap"
                                Text="t1-t10 follow the Rally Point troop order; t8 = Catapult, last = Hero. Target 2 is optional and available from 20 catapults. Targets use the game's names and values; availability is checked when preparing the attack." />
-                    <ItemsControl x:Name="TroopWaves">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderBrush="DarkGray" BorderThickness="1" Padding="6" Margin="4">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Number, StringFormat='Wave {0}'}" FontWeight="SemiBold" Margin="4" />
-                                        <ItemsControl ItemsSource="{Binding Troops}">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <UniformGrid Columns="11" />
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <StackPanel Margin="2">
-                                                        <TextBlock Text="{Binding Label}" ToolTip="{Binding Label}"
-                                                                   TextWrapping="Wrap" TextAlignment="Center"
-                                                                   MinHeight="48" HorizontalAlignment="Center" />
-                                                        <TextBox Text="{Binding Count, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                                 MinWidth="38" HorizontalContentAlignment="Center" />
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        <WrapPanel>
-                                            <StackPanel>
-                                                <TextBlock Text="Catapult target 1" Margin="4,4,4,0" />
-                                                <ComboBox Style="{StaticResource CatapultTargetSelector}"
-                                                          ItemsSource="{Binding Source={StaticResource CatapultTargets}}"
-                                                          IsEnabled="{Binding HasCatapults}"
-                                                          SelectedValue="{Binding CatapultTarget1, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                    <ComboBox.GroupStyle>
-                                                        <GroupStyle HeaderTemplate="{StaticResource TargetGroupHeader}" />
-                                                    </ComboBox.GroupStyle>
-                                                </ComboBox>
-                                            </StackPanel>
-                                            <StackPanel>
-                                                <TextBlock Text="Catapult target 2 (20+)" Margin="4,4,4,0" />
-                                                <ComboBox Style="{StaticResource CatapultTargetSelector}"
-                                                          ItemsSource="{Binding Source={StaticResource OptionalCatapultTargets}}"
-                                                          IsEnabled="{Binding CanSelectSecondTarget}"
-                                                          SelectedValue="{Binding CatapultTarget2, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                                    <ComboBox.GroupStyle>
-                                                        <GroupStyle HeaderTemplate="{StaticResource TargetGroupHeader}" />
-                                                    </ComboBox.GroupStyle>
-                                                </ComboBox>
-                                            </StackPanel>
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl x:Name="TroopWaves"
+                                  ItemTemplate="{StaticResource ConquestWaveTemplate}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="AddWaveButton" Content="Add" Margin="4" Padding="14,6" />
                         <Button x:Name="CopyWaveButton" Content="Copy last wave" Margin="4" Padding="14,6" />
@@ -184,6 +187,18 @@
                             <DataGridTextColumn Header="Last error" Binding="{Binding LastError}" />
                         </DataGrid.Columns>
                     </DataGrid>
+                    <TextBlock Text="Selected task waves" FontWeight="SemiBold" Margin="4,12,4,4" />
+                    <TextBlock Margin="4" TextWrapping="Wrap"
+                               Text="Select a waiting task to edit its waves. Changes are saved to the plan; editing is locked once preparation starts." />
+                    <ItemsControl x:Name="TaskWaves"
+                                  IsEnabled="{Binding CanEditSelectedTaskWaves}"
+                                  ItemTemplate="{StaticResource ConquestWaveTemplate}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="AddTaskWaveButton" Content="Add task wave" Margin="4" Padding="14,6"
+                                IsEnabled="{Binding CanEditSelectedTaskWaves}" />
+                        <Button x:Name="SaveTaskWavesButton" Content="Save wave changes" Margin="4" Padding="14,6"
+                                IsEnabled="{Binding CanEditSelectedTaskWaves}" />
+                    </StackPanel>
                     <Button x:Name="CancelConquestButton" Content="Cancel selected" HorizontalAlignment="Right"
                             Margin="4" Padding="14,6" />
                     <TextBlock Margin="4" TextWrapping="Wrap"
