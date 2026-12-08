@@ -12,6 +12,9 @@ namespace MainCore.Entities
         public DateTime SendAt { get; set; }
         public DateTime PrepareAt { get; set; }
         public double DelaySeconds { get; set; }
+        public double? SlowestTroopSpeed { get; set; }
+        public double? BootsPercent { get; set; }
+        public double? ArtifactMultiplier { get; set; }
         public string OriginName { get; set; } = "";
         public string Status { get; set; } = "";
         public string LastError { get; set; } = "";

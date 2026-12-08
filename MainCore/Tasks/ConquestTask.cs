@@ -18,7 +18,10 @@ namespace MainCore.Tasks
                 IReadOnlyList<ConquestWave> waves,
                 DateTime arrivalAt,
                 DateTime sendAt,
-                double delaySeconds) : base(accountId, villageId)
+                double delaySeconds,
+                double? slowestTroopSpeed = null,
+                double? bootsPercent = null,
+                double? artifactMultiplier = null) : base(accountId, villageId)
             {
                 TargetX = targetX;
                 TargetY = targetY;
@@ -26,6 +29,9 @@ namespace MainCore.Tasks
                 ArrivalAt = arrivalAt;
                 SendAt = sendAt;
                 DelaySeconds = delaySeconds;
+                SlowestTroopSpeed = slowestTroopSpeed;
+                BootsPercent = bootsPercent;
+                ArtifactMultiplier = artifactMultiplier;
                 ExecuteAt = Max(DateTime.Now, sendAt.AddMinutes(-2));
                 PrepareAt = ExecuteAt;
             }
@@ -36,6 +42,9 @@ namespace MainCore.Tasks
             public DateTime ArrivalAt { get; }
             public DateTime SendAt { get; }
             public double DelaySeconds { get; }
+            public double? SlowestTroopSpeed { get; }
+            public double? BootsPercent { get; }
+            public double? ArtifactMultiplier { get; }
             public bool ConfirmationAttempted { get; set; }
             public Guid PlanId { get; set; } = Guid.NewGuid();
             public Action? Persist { get; set; }

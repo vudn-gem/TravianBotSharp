@@ -14,6 +14,12 @@ namespace WPFUI.Views.Tabs
 
     public partial class ConquestTab : ConquestTabBase
     {
+        private void EditConquestButton_Click(object sender, System.Windows.RoutedEventArgs e) =>
+            ConquestSections.SelectedIndex = 0;
+
+        private void DuplicateConquestButton_Click(object sender, System.Windows.RoutedEventArgs e) =>
+            ConquestSections.SelectedIndex = 0;
+
         public ConquestTab()
         {
             InitializeComponent();
@@ -34,6 +40,11 @@ namespace WPFUI.Views.Tabs
                 this.OneWayBind(ViewModel, vm => vm.Conquests, view => view.ConquestTasks.ItemsSource).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.SelectedConquest, view => view.ConquestTasks.SelectedItem).DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.CancelConquestCommand, view => view.CancelConquestButton).DisposeWith(disposables);
+                this.BindCommand(ViewModel, vm => vm.EditSelectedConquestCommand, view => view.EditConquestButton).DisposeWith(disposables);
+                this.BindCommand(ViewModel, vm => vm.DuplicateSelectedConquestCommand, view => view.DuplicateConquestButton).DisposeWith(disposables);
+                this.BindCommand(ViewModel, vm => vm.DeleteSelectedConquestCommand, view => view.DeleteConquestButton).DisposeWith(disposables);
+                this.BindCommand(ViewModel, vm => vm.DeleteAllConquestsCommand, view => view.DeleteAllConquestsButton).DisposeWith(disposables);
+                this.BindCommand(ViewModel, vm => vm.CancelPlanEditCommand, view => view.CancelPlanEditButton).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.Villages.SelectedItem, view => view.OriginVillage.SelectedItem).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.TargetX, view => view.TargetX.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.TargetY, view => view.TargetY.Text).DisposeWith(disposables);
@@ -54,6 +65,7 @@ namespace WPFUI.Views.Tabs
                 this.OneWayBind(ViewModel, vm => vm.PlanPreview, view => view.PlanPreview.Text).DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.CalculatePlanCommand, view => view.CalculatePlanButton).DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.ActionCommand, view => view.ActionButton).DisposeWith(disposables);
+                this.OneWayBind(ViewModel, vm => vm.ActionButtonText, view => view.ActionButton.Content).DisposeWith(disposables);
             });
         }
     }

@@ -35,7 +35,7 @@
                 <StackPanel>
                     <DockPanel>
                         <Button Content="Delete wave" DockPanel.Dock="Right" Margin="4" Padding="10,4"
-                                Command="{Binding DataContext.RemoveWaveCommand, RelativeSource={RelativeSource AncestorType={x:Type v:ConquestTabBase}}}"
+                                Command="{Binding DataContext.RemoveWaveCommand, RelativeSource={RelativeSource AncestorType={x:Type v:ConquestTab}}}"
                                 CommandParameter="{Binding}" />
                         <TextBlock Text="{Binding Number, StringFormat='Wave {0}'}" FontWeight="SemiBold" Margin="4" />
                     </DockPanel>
@@ -86,13 +86,17 @@
         </DataTemplate>
     </v:ConquestTabBase.Resources>
     <Grid Background="#FFE5E5E5">
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <Border Margin="8" Padding="12" Style="{DynamicResource Box}">
-                <StackPanel>
+        <Border Margin="8" Padding="12" Style="{DynamicResource Box}">
+                <TabControl x:Name="ConquestSections">
+                    <TabItem Header="Plan attack">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="8">
                     <TextBlock Margin="0,0,0,10"
                                FontSize="18"
                                FontWeight="SemiBold"
                                Text="Plan a timed attack" />
+                    <TextBlock Margin="4" TextWrapping="Wrap"
+                               Text="Edit and duplicate load saved tasks here. Review the arrival time and plan settings before confirming; older tasks may need troop speed, boots, and artifact values entered again." />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -170,8 +174,16 @@
                     <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                         <Button x:Name="CalculatePlanButton" Content="Calculate" Margin="4" Padding="14,6" />
                         <Button x:Name="ActionButton" Content="Action" Margin="4" Padding="14,6" />
+                        <Button x:Name="CancelPlanEditButton" Content="Cancel edit" Margin="4" Padding="14,6"
+                                IsEnabled="{Binding IsEditingConquest}" />
                     </StackPanel>
-                    <TextBlock Text="Saved Conquest tasks" FontWeight="SemiBold" Margin="4,16,4,4" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="Manage tasks">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="8">
+                    <TextBlock Text="Saved Conquest tasks" FontWeight="SemiBold" Margin="4,4,4,4" />
                     <DataGrid x:Name="ConquestTasks" AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" SelectionMode="Single" Height="230"
                               HorizontalScrollBarVisibility="Auto">
@@ -187,6 +199,15 @@
                             <DataGridTextColumn Header="Last error" Binding="{Binding LastError}" />
                         </DataGrid.Columns>
                     </DataGrid>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="EditConquestButton" Content="Edit selected" Margin="4" Padding="14,6"
+                                Click="EditConquestButton_Click" />
+                        <Button x:Name="DuplicateConquestButton" Content="Duplicate selected" Margin="4" Padding="14,6"
+                                Click="DuplicateConquestButton_Click" />
+                        <Button x:Name="DeleteConquestButton" Content="Delete selected" Margin="4" Padding="14,6" />
+                        <Button x:Name="DeleteAllConquestsButton" Content="Delete all tasks" Margin="4" Padding="14,6" />
+                        <Button x:Name="CancelConquestButton" Content="Cancel selected" Margin="4" Padding="14,6" />
+                    </StackPanel>
                     <TextBlock Text="Selected task waves" FontWeight="SemiBold" Margin="4,12,4,4" />
                     <TextBlock Margin="4" TextWrapping="Wrap"
                                Text="Select a waiting task to edit its waves. Changes are saved to the plan; editing is locked once preparation starts." />
@@ -199,12 +220,12 @@
                         <Button x:Name="SaveTaskWavesButton" Content="Save wave changes" Margin="4" Padding="14,6"
                                 IsEnabled="{Binding CanEditSelectedTaskWaves}" />
                     </StackPanel>
-                    <Button x:Name="CancelConquestButton" Content="Cancel selected" HorizontalAlignment="Right"
-                            Margin="4" Padding="14,6" />
                     <TextBlock Margin="4" TextWrapping="Wrap"
-                               Text="Plans and history are saved. Unsent, unexpired plans are restored after restart and run when the account is online. Once Confirm has been attempted, check the attack in game." />
-                </StackPanel>
-            </Border>
-        </ScrollViewer>
+                               Text="Plans and history are saved. Edit and duplicate load a task into the Plan attack tab. Changes update the same task only after you confirm; duplicate creates a separate plan. Tasks with a confirmation attempt cannot be edited or resent." />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+                </TabControl>
+        </Border>
     </Grid>
 </v:ConquestTabBase>

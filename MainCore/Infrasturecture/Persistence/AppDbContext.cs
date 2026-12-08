@@ -69,6 +69,15 @@ namespace MainCore.Infrasturecture.Persistence
                     "IsFinished" INTEGER NOT NULL
                 )
                 """);
+
+            var columns = Database.SqlQueryRaw<string>(
+                """SELECT "name" AS "Value" FROM pragma_table_info('ConquestPlans')""")
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var column in new[] { "SlowestTroopSpeed", "BootsPercent", "ArtifactMultiplier" })
+            {
+                if (!columns.Contains(column))
+                    Database.ExecuteSqlRaw($"ALTER TABLE \"ConquestPlans\" ADD COLUMN \"{column}\" REAL NULL");
+            }
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -14,7 +14,7 @@ namespace MainCore.Test
         private static ConquestTask.Task CreateTask() => new(
             new AccountId(1), new VillageId(2), -3, 34,
             [new ConquestWave([19, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0], 44, 41)],
-            Now.AddDays(1).AddHours(2), Now.AddDays(1), 0.4)
+            Now.AddDays(1).AddHours(2), Now.AddDays(1), 0.4, 6, 25, 1.5)
         {
             OriginName = "Home (-10|24)",
             Attempts = 1,
@@ -45,6 +45,9 @@ namespace MainCore.Test
                     restored.OriginName.ShouldBe(original.OriginName);
                     restored.PrepareAt.ShouldBe(original.PrepareAt);
                     restored.DelaySeconds.ShouldBe(0.4);
+                    restored.SlowestTroopSpeed.ShouldBe(6);
+                    restored.BootsPercent.ShouldBe(25);
+                    restored.ArtifactMultiplier.ShouldBe(1.5);
                     restored.Attempts.ShouldBe(1);
                     restored.Waves[0].CatapultTarget1.ShouldBe(44);
                     restored.Waves[0].CatapultTarget2.ShouldBe(41);
@@ -121,6 +124,77 @@ namespace MainCore.Test
                 nextRestart.RestoreConquests();
                 nextRestart.GetTaskList(accountId).ShouldBeEmpty();
                 nextRestart.GetConquests(accountId).Single().Status.ShouldBe("Canceled");
+            }
+            finally { File.Delete(path); }
+        }
+
+        [Fact]
+        public void ManagerUpdatesAndDeletesConquestPlanFromSavedHistory()
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"tbs-conquest-edit-{Guid.NewGuid():N}.db");
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={path};Pooling=False").Options;
+            try
+            {
+                using (var context = new AppDbContext(options))
+                {
+                    context.Database.EnsureCreated();
+                    context.InitializeConquestPlans();
+                    context.Accounts.Add(new Account { Id = 1, Username = "test", Server = "https://example.com" });
+                    context.Villages.Add(new Village { Id = 2, AccountId = 1, Name = "Home" });
+                    context.SaveChanges();
+                }
+
+                var factory = Substitute.For<IDbContextFactory<AppDbContext>>();
+                factory.CreateDbContext().Returns(_ => new AppDbContext(options));
+                var logger = Substitute.For<Serilog.ILogger>();
+                var outbox = new ReportNotificationOutbox(Path.Combine(Path.GetTempPath(), $"tbs-unused-{Guid.NewGuid():N}.db"));
+                var manager = new TaskManager(new RxQueue(factory), factory, logger,
+                    new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
+                var original = CreateTask();
+                manager.TryAdd(original).ShouldBeTrue();
+
+                var replacement = new ConquestTask.Task(
+                    new(1), new(2), -8, 41,
+                    [new ConquestWave([21, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0], 4, 25)],
+                    Now.AddDays(2), Now.AddDays(2).AddHours(-1), 0.7, 5, 15, 2)
+                {
+                    OriginName = "Changed origin",
+                };
+                manager.UpdateConquestPlan(new AccountId(1), original, replacement).ShouldBeTrue();
+                replacement.PlanId.ShouldBe(original.PlanId);
+                manager.GetConquests(new AccountId(1)).Single().ShouldBeSameAs(replacement);
+                manager.GetTaskList(new AccountId(1)).OfType<ConquestTask.Task>().Single().ShouldBeSameAs(replacement);
+                using (var context = new AppDbContext(options))
+                {
+                    var saved = context.ConquestPlans.Single();
+                    saved.TargetX.ShouldBe(-8);
+                    saved.TargetY.ShouldBe(41);
+                    saved.SlowestTroopSpeed.ShouldBe(5);
+                    saved.BootsPercent.ShouldBe(15);
+                    saved.ArtifactMultiplier.ShouldBe(2);
+                }
+
+                manager.DeleteConquest(new AccountId(1), replacement).ShouldBeTrue();
+                manager.GetConquests(new AccountId(1)).ShouldBeEmpty();
+                using (var context = new AppDbContext(options))
+                    context.ConquestPlans.ShouldBeEmpty();
+
+                var scheduledAgain = new ConquestTask.Task(
+                    new(1), new(2), 3, 5, CreateTask().Waves,
+                    DateTime.Now.AddDays(3), DateTime.Now.AddDays(3).AddHours(-1), 0.4);
+                manager.TryAdd(scheduledAgain).ShouldBeTrue();
+                scheduledAgain.Stage = MainCore.Enums.StageEnums.Executing;
+                manager.DeleteAllConquests(new AccountId(1)).ShouldBeFalse();
+                manager.GetConquests(new AccountId(1)).ShouldContain(scheduledAgain);
+                using (var context = new AppDbContext(options))
+                    context.ConquestPlans.Count().ShouldBe(1);
+                scheduledAgain.Stage = MainCore.Enums.StageEnums.Waiting;
+                manager.DeleteAllConquests(new AccountId(1)).ShouldBeTrue();
+                manager.GetConquests(new AccountId(1)).ShouldBeEmpty();
+                manager.GetTaskList(new AccountId(1)).OfType<ConquestTask.Task>().ShouldBeEmpty();
+                using (var context = new AppDbContext(options))
+                    context.ConquestPlans.ShouldBeEmpty();
             }
             finally { File.Delete(path); }
         }

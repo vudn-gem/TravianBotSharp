@@ -19,6 +19,9 @@ namespace MainCore.Services
             SendAt = task.SendAt,
             PrepareAt = task.PrepareAt,
             DelaySeconds = task.DelaySeconds,
+            SlowestTroopSpeed = task.SlowestTroopSpeed,
+            BootsPercent = task.BootsPercent,
+            ArtifactMultiplier = task.ArtifactMultiplier,
             OriginName = task.OriginName,
             Status = task.Status,
             LastError = task.LastError,
@@ -35,7 +38,8 @@ namespace MainCore.Services
             var task = new ConquestTask.Task(new(plan.AccountId), new(plan.VillageId),
                 plan.TargetX, plan.TargetY,
                 waves.Select(wave => new ConquestWave(wave.Troops, wave.CatapultTarget1, wave.CatapultTarget2)).ToArray(),
-                plan.ArrivalAt, plan.SendAt, plan.DelaySeconds)
+                plan.ArrivalAt, plan.SendAt, plan.DelaySeconds,
+                plan.SlowestTroopSpeed, plan.BootsPercent, plan.ArtifactMultiplier)
             {
                 PlanId = plan.Id,
                 PrepareAt = plan.PrepareAt,

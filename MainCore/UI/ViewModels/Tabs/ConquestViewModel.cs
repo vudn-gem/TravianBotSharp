@@ -22,6 +22,7 @@ namespace MainCore.UI.ViewModels.Tabs
         private TribeEnums _originTribe;
         private TribeEnums _selectedTaskTribe;
         private ConquestTask.Task? _loadedTaskWaveTask;
+        private ConquestTask.Task? _editingConquestTask;
 
         public ListBoxItemViewModel Villages { get; } = new();
         [Reactive]
@@ -32,6 +33,12 @@ namespace MainCore.UI.ViewModels.Tabs
 
         [Reactive]
         private bool _canEditSelectedTaskWaves;
+
+        [Reactive]
+        private bool _isEditingConquest;
+
+        [Reactive]
+        private string _actionButtonText = "Action";
 
         public sealed record ConquestTaskRow(
             ConquestTask.Task Task, string Origin, string Target, int Waves,
@@ -63,6 +70,96 @@ namespace MainCore.UI.ViewModels.Tabs
             if (!_taskManager.CancelConquest(AccountId, row.Task))
                 await _dialogService.SendMessage("Warning",
                     "This task cannot be canceled: it has finished or confirmation was already attempted. Check the game if confirmation was attempted.");
+            RefreshConquests();
+        }
+
+        [ReactiveCommand]
+        private async Task EditSelectedConquest()
+        {
+            var task = SelectedConquest?.Task;
+            if (task is null)
+            {
+                await _dialogService.SendMessage("Warning", "Select a conquest task to edit.");
+                return;
+            }
+            if (!_taskManager.CanEditConquestPlan(AccountId, task))
+            {
+                await _dialogService.SendMessage("Warning",
+                    "Only waiting, canceled, skipped, or expired tasks without a confirmation attempt can be edited.");
+                return;
+            }
+
+            if (await LoadPlanToForm(task))
+            {
+                _editingConquestTask = task;
+                IsEditingConquest = true;
+                ActionButtonText = "Confirm task update";
+            }
+        }
+
+        [ReactiveCommand]
+        private async Task DuplicateSelectedConquest()
+        {
+            var task = SelectedConquest?.Task;
+            if (task is null)
+            {
+                await _dialogService.SendMessage("Warning", "Select a conquest task to duplicate.");
+                return;
+            }
+            if (!await LoadPlanToForm(task)) return;
+            _editingConquestTask = null;
+            IsEditingConquest = false;
+            ActionButtonText = "Action";
+            PlanPreview = "Duplicated task loaded into the plan form. Update the arrival time before adding it.";
+        }
+
+        [ReactiveCommand]
+        private Task CancelPlanEdit()
+        {
+            _editingConquestTask = null;
+            IsEditingConquest = false;
+            ActionButtonText = "Action";
+            return Task.CompletedTask;
+        }
+
+        [ReactiveCommand]
+        private async Task DeleteSelectedConquest()
+        {
+            var task = SelectedConquest?.Task;
+            if (task is null)
+            {
+                await _dialogService.SendMessage("Warning", "Select a conquest task to delete.");
+                return;
+            }
+            if (!await _dialogService.SendConfirm("Delete conquest task",
+                $"Delete this task and remove it from saved history?\n{task.Description}"))
+                return;
+            if (!_taskManager.DeleteConquest(AccountId, task))
+            {
+                await _dialogService.SendMessage("Warning",
+                    "This task is running or its confirmation outcome is locked. Wait for it to finish before deleting it.");
+                return;
+            }
+            if (ReferenceEquals(_editingConquestTask, task))
+                await CancelPlanEdit();
+            RefreshConquests();
+        }
+
+        [ReactiveCommand]
+        private async Task DeleteAllConquests()
+        {
+            if (_taskManager.HasScheduledConquests(AccountId) &&
+                !await _dialogService.SendConfirm("Delete all conquest tasks",
+                    "This account has scheduled conquest tasks. Delete all scheduled tasks and all saved conquest history?"))
+                return;
+
+            if (!_taskManager.DeleteAllConquests(AccountId))
+            {
+                await _dialogService.SendMessage("Warning",
+                    "At least one conquest task is running or confirmation is locked. No tasks were deleted.");
+                return;
+            }
+            await CancelPlanEdit();
             RefreshConquests();
         }
 
@@ -152,7 +249,17 @@ namespace MainCore.UI.ViewModels.Tabs
                 .InvokeCommand(LoadVillageDetailCommand);
 
             this.WhenAnyValue(vm => vm.SelectedConquest)
-                .Subscribe(row => LoadSelectedTaskWaves(row?.Task));
+                .Subscribe(row =>
+                {
+                    var task = row?.Task;
+                    LoadSelectedTaskWaves(task);
+                    if (_editingConquestTask is not null && !ReferenceEquals(task, _editingConquestTask))
+                    {
+                        _editingConquestTask = null;
+                        IsEditingConquest = false;
+                        ActionButtonText = "Action";
+                    }
+                });
 
             rxQueue.GetObservable<VillagesModified>()
                 .InvokeCommand(VillagesModifiedCommand);
@@ -177,6 +284,9 @@ namespace MainCore.UI.ViewModels.Tabs
             Conquests = [];
             SelectedConquest = null;
             CanEditSelectedTaskWaves = false;
+            _editingConquestTask = null;
+            IsEditingConquest = false;
+            ActionButtonText = "Action";
             TaskWaves.Clear();
             _loadedTaskWaveTask = null;
             SetTroopTribe(TribeEnums.Any);
@@ -254,6 +364,40 @@ namespace MainCore.UI.ViewModels.Tabs
             foreach (var (wave, index) in task.Waves.Select((wave, index) => (wave, index)))
                 TaskWaves.Add(ConquestWaveViewModel.FromWave(wave, index + 1, _selectedTaskTribe));
             CanEditSelectedTaskWaves = _taskManager.CanEditConquestWaves(AccountId, task);
+        }
+
+        private async Task<bool> LoadPlanToForm(ConquestTask.Task task)
+        {
+            var village = Villages.Items.FirstOrDefault(item => item.Id == task.VillageId.Value);
+            if (village is null)
+            {
+                await _dialogService.SendMessage("Warning",
+                    "The task's origin village is not available in this account.");
+                return false;
+            }
+
+            Villages.SelectedItem = village;
+            TargetX = task.TargetX.ToString(CultureInfo.InvariantCulture);
+            TargetY = task.TargetY.ToString(CultureInfo.InvariantCulture);
+            ArrivalDate = task.ArrivalAt.Date;
+            ArrivalTime = task.ArrivalAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            SlowestTroopSpeed = task.SlowestTroopSpeed?.ToString(CultureInfo.InvariantCulture) ?? "";
+            BootsPercent = task.BootsPercent?.ToString(CultureInfo.InvariantCulture) ?? "";
+            ArtifactMultiplier = task.ArtifactMultiplier?.ToString(CultureInfo.InvariantCulture) ?? "";
+            DelaySeconds = task.DelaySeconds.ToString(CultureInfo.InvariantCulture);
+
+            TroopWaves.Clear();
+            using (var context = _contextFactory.CreateDbContext())
+            {
+                _originTribe = context.Villages.Any(item =>
+                    item.Id == task.VillageId.Value && item.AccountId == AccountId.Value)
+                    ? (TribeEnums)context.ByName(task.VillageId, VillageSettingEnums.Tribe)
+                    : TribeEnums.Any;
+            }
+            foreach (var (wave, index) in task.Waves.Select((wave, index) => (wave, index)))
+                TroopWaves.Add(ConquestWaveViewModel.FromWave(wave, index + 1, _originTribe));
+            PlanPreview = $"Loaded {task.Status.ToLowerInvariant()} task into the plan form.";
+            return true;
         }
 
         [ReactiveCommand]
@@ -424,14 +568,32 @@ namespace MainCore.UI.ViewModels.Tabs
                 plan.Waves,
                 plan.ArrivalAt,
                 plan.Calculation.SendAt,
-                plan.DelaySeconds)
+                plan.DelaySeconds,
+                plan.SlowestTroopSpeed,
+                plan.BootsPercent,
+                plan.ArtifactMultiplier)
             {
                 OriginName = Villages.SelectedItem?.Content ?? plan.VillageId.Value.ToString(),
             };
-            var added = _taskManager.TryAdd(task);
+            var editingTask = _editingConquestTask;
+            var succeeded = editingTask is null
+                ? _taskManager.TryAdd(task)
+                : _taskManager.UpdateConquestPlan(AccountId, editingTask, task);
+            if (!succeeded && editingTask is not null)
+            {
+                await _dialogService.SendMessage("Warning",
+                    "This task is no longer editable. It may have started or been confirmed.");
+                return;
+            }
+            if (succeeded && editingTask is not null)
+            {
+                _editingConquestTask = null;
+                IsEditingConquest = false;
+                ActionButtonText = "Action";
+            }
             RefreshConquests();
 
-            if (!added)
+            if (!succeeded)
             {
                 await _dialogService.SendMessage("Warning", "This identical conquest plan is already in the task list.");
                 return;
@@ -439,7 +601,7 @@ namespace MainCore.UI.ViewModels.Tabs
 
             await _dialogService.SendMessage(
                 "Information",
-                $"Added conquest task. Scheduled to prepare at {(DateTime.Now > plan.Calculation.SendAt.AddMinutes(-2) ? DateTime.Now : plan.Calculation.SendAt.AddMinutes(-2)):yyyy-MM-dd HH:mm:ss}.");
+                $"{(editingTask is null ? "Added" : "Updated")} conquest task. Scheduled to prepare at {(DateTime.Now > plan.Calculation.SendAt.AddMinutes(-2) ? DateTime.Now : plan.Calculation.SendAt.AddMinutes(-2)):yyyy-MM-dd HH:mm:ss}.");
         }
 
         private Result<PlannedConquest> TryBuildPlan()
@@ -509,6 +671,9 @@ namespace MainCore.UI.ViewModels.Tabs
                 arrivalAt,
                 calculation.Value,
                 delay,
+                speed,
+                boots,
+                artifact,
                 waves));
         }
 
@@ -528,6 +693,9 @@ namespace MainCore.UI.ViewModels.Tabs
             DateTime ArrivalAt,
             ConquestPlanCalculation Calculation,
             double DelaySeconds,
+            double SlowestTroopSpeed,
+            double BootsPercent,
+            double ArtifactMultiplier,
             IReadOnlyList<ConquestWave> Waves);
     }
 }

@@ -91,6 +91,125 @@ namespace MainCore.Services
             return true;
         }
 
+        public bool CanEditConquestPlan(AccountId accountId, ConquestTask.Task task)
+        {
+            var queue = GetTaskQueue(accountId);
+            lock (queue)
+            {
+                if (task.AccountId != accountId ||
+                    task.ConfirmationAttempted ||
+                    task.Stage == StageEnums.Executing)
+                    return false;
+
+                var editableStatus = task.Status is "Scheduled" or "Waiting to retry" or
+                    "Paused" or "Canceled" or "Skipped" or "Expired";
+                if (!editableStatus || (!queue.Tasks.Contains(task) && !task.IsFinished))
+                    return false;
+                var history = _conquestHistory.GetOrAdd(accountId, _ => []);
+                lock (history) return history.Contains(task);
+            }
+        }
+
+        public bool UpdateConquestPlan(
+            AccountId accountId, ConquestTask.Task original, ConquestTask.Task replacement)
+        {
+            if (replacement.AccountId != accountId ||
+                replacement.Waves.Count is < 1 or > ConquestWave.MaxWaves ||
+                replacement.Waves.Any(wave => wave.Validate().IsFailed) ||
+                replacement.SendAt <= DateTime.Now)
+                return false;
+
+            var queue = GetTaskQueue(accountId);
+            lock (queue)
+            {
+                if (original.AccountId != accountId ||
+                    original.ConfirmationAttempted ||
+                    original.Stage == StageEnums.Executing ||
+                    original.Status is not ("Scheduled" or "Waiting to retry" or "Paused" or
+                        "Canceled" or "Skipped" or "Expired"))
+                    return false;
+
+                var history = _conquestHistory.GetOrAdd(accountId, _ => []);
+                lock (history)
+                {
+                    var historyIndex = history.IndexOf(original);
+                    if (historyIndex < 0 ||
+                        (!queue.Tasks.Contains(original) && !original.IsFinished) ||
+                        queue.Tasks.OfType<ConquestTask.Task>()
+                            .Any(existing => !ReferenceEquals(existing, original) && existing.Key == replacement.Key))
+                        return false;
+
+                    replacement.PlanId = original.PlanId;
+                    replacement.Attempts = 0;
+                    replacement.ConfirmationAttempted = false;
+                    replacement.IsFinished = false;
+                    replacement.Status = "Scheduled";
+                    replacement.LastError = "";
+                    replacement.Persist = () => SaveConquest(replacement);
+                    replacement.Persist();
+
+                    if (queue.Tasks.Remove(original))
+                        GetActor(accountId).Add(replacement, first: false);
+                    history[historyIndex] = replacement;
+                }
+            }
+            rxQueue.Enqueue(new TasksModified(accountId));
+            return true;
+        }
+
+        public bool HasScheduledConquests(AccountId accountId)
+        {
+            var queue = GetTaskQueue(accountId);
+            lock (queue) return queue.Tasks.OfType<ConquestTask.Task>().Any();
+        }
+
+        public bool DeleteConquest(AccountId accountId, ConquestTask.Task task)
+        {
+            var queue = GetTaskQueue(accountId);
+            lock (queue)
+            {
+                if (task.AccountId != accountId || task.Stage == StageEnums.Executing)
+                    return false;
+
+                var history = _conquestHistory.GetOrAdd(accountId, _ => []);
+                lock (history)
+                {
+                    if (!history.Contains(task)) return false;
+                    if (queue.Tasks.Contains(task) && !task.RequestCancel())
+                        return false;
+
+                    using var context = contextFactory.CreateDbContext();
+                    context.ConquestPlans.Where(plan => plan.Id == task.PlanId).ExecuteDelete();
+                    queue.Tasks.Remove(task);
+                    history.Remove(task);
+                }
+            }
+            rxQueue.Enqueue(new TasksModified(accountId));
+            return true;
+        }
+
+        public bool DeleteAllConquests(AccountId accountId)
+        {
+            var queue = GetTaskQueue(accountId);
+            lock (queue)
+            {
+                var scheduled = queue.Tasks.OfType<ConquestTask.Task>().ToList();
+                if (scheduled.Any(task =>
+                    task.Stage == StageEnums.Executing || task.ConfirmationAttempted))
+                    return false;
+
+                foreach (var task in scheduled) task.RequestCancel();
+
+                using var context = contextFactory.CreateDbContext();
+                context.ConquestPlans.Where(plan => plan.AccountId == accountId.Value).ExecuteDelete();
+                foreach (var task in scheduled) queue.Tasks.Remove(task);
+                var history = _conquestHistory.GetOrAdd(accountId, _ => []);
+                lock (history) history.Clear();
+            }
+            rxQueue.Enqueue(new TasksModified(accountId));
+            return true;
+        }
+
         public bool CanEditConquestWaves(AccountId accountId, ConquestTask.Task task)
         {
             var queue = GetTaskQueue(accountId);

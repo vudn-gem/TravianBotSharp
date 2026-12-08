@@ -184,6 +184,16 @@ are updated automatically. Select a task under **Saved Conquest tasks** to edit,
 add, or delete its waves in **Selected task waves**, then save the changes.
 Queued task waves can only be changed while the task is waiting and before its
 first preparation attempt; saving updates the persisted plan.
+The Conquest page separates **Plan attack** from **Manage tasks**. Select a
+waiting, canceled, skipped, or expired task and choose **Edit selected** to load
+its settings into the plan form; **Confirm task update** replaces the original
+saved plan and schedules the revised attack. **Duplicate selected** loads the
+same settings as a new plan. Older saved plans may not contain troop speed,
+boots, or artifact settings, so fill those fields before confirming an edit.
+**Delete selected** removes a task from both the queue and saved history.
+**Delete all tasks** removes all saved Conquest tasks; it asks for confirmation
+when tasks are scheduled and refuses to delete while a task is executing or
+confirmation is locked.
 Conquest always selects **Attack: Normal**, never **Attack: Raid**. If the
 normal attack option is missing or disabled, the task stops before submitting.
 Additional waves use the Confirm page's **Add a wave**, then **Add as wave**.
