@@ -187,13 +187,13 @@ namespace MainCore.UI.ViewModels.Tabs
         public ObservableCollection<ConquestWaveViewModel> TroopWaves { get; } = [new(1)];
 
         [Reactive]
-        private string _slowestTroopSpeed = "6";
+        private string _slowestTroopSpeed = ConquestTask.Task.DefaultSlowestTroopSpeed.ToString(CultureInfo.InvariantCulture);
 
         [Reactive]
-        private string _bootsPercent = "0";
+        private string _bootsPercent = ConquestTask.Task.DefaultBootsPercent.ToString(CultureInfo.InvariantCulture);
 
         [Reactive]
-        private string _artifactMultiplier = "1";
+        private string _artifactMultiplier = ConquestTask.Task.DefaultArtifactMultiplier.ToString(CultureInfo.InvariantCulture);
 
         [Reactive]
         private string _delaySeconds = "0.4";
@@ -381,9 +381,9 @@ namespace MainCore.UI.ViewModels.Tabs
             TargetY = task.TargetY.ToString(CultureInfo.InvariantCulture);
             ArrivalDate = task.ArrivalAt.Date;
             ArrivalTime = task.ArrivalAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-            SlowestTroopSpeed = task.SlowestTroopSpeed?.ToString(CultureInfo.InvariantCulture) ?? "";
-            BootsPercent = task.BootsPercent?.ToString(CultureInfo.InvariantCulture) ?? "";
-            ArtifactMultiplier = task.ArtifactMultiplier?.ToString(CultureInfo.InvariantCulture) ?? "";
+            SlowestTroopSpeed = task.SlowestTroopSpeed.ToString(CultureInfo.InvariantCulture);
+            BootsPercent = task.BootsPercent.ToString(CultureInfo.InvariantCulture);
+            ArtifactMultiplier = task.ArtifactMultiplier.ToString(CultureInfo.InvariantCulture);
             DelaySeconds = task.DelaySeconds.ToString(CultureInfo.InvariantCulture);
 
             TroopWaves.Clear();

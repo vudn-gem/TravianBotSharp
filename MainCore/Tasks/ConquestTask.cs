@@ -10,6 +10,10 @@ namespace MainCore.Tasks
     {
         public sealed class Task : VillageTask
         {
+            public const double DefaultSlowestTroopSpeed = 6;
+            public const double DefaultBootsPercent = 0;
+            public const double DefaultArtifactMultiplier = 1;
+
             public Task(
                 AccountId accountId,
                 VillageId villageId,
@@ -19,9 +23,9 @@ namespace MainCore.Tasks
                 DateTime arrivalAt,
                 DateTime sendAt,
                 double delaySeconds,
-                double? slowestTroopSpeed = null,
-                double? bootsPercent = null,
-                double? artifactMultiplier = null) : base(accountId, villageId)
+                double? slowestTroopSpeed = DefaultSlowestTroopSpeed,
+                double? bootsPercent = DefaultBootsPercent,
+                double? artifactMultiplier = DefaultArtifactMultiplier) : base(accountId, villageId)
             {
                 TargetX = targetX;
                 TargetY = targetY;
@@ -29,9 +33,9 @@ namespace MainCore.Tasks
                 ArrivalAt = arrivalAt;
                 SendAt = sendAt;
                 DelaySeconds = delaySeconds;
-                SlowestTroopSpeed = slowestTroopSpeed;
-                BootsPercent = bootsPercent;
-                ArtifactMultiplier = artifactMultiplier;
+                SlowestTroopSpeed = slowestTroopSpeed ?? DefaultSlowestTroopSpeed;
+                BootsPercent = bootsPercent ?? DefaultBootsPercent;
+                ArtifactMultiplier = artifactMultiplier ?? DefaultArtifactMultiplier;
                 ExecuteAt = Max(DateTime.Now, sendAt.AddMinutes(-2));
                 PrepareAt = ExecuteAt;
             }
@@ -42,9 +46,9 @@ namespace MainCore.Tasks
             public DateTime ArrivalAt { get; }
             public DateTime SendAt { get; }
             public double DelaySeconds { get; }
-            public double? SlowestTroopSpeed { get; }
-            public double? BootsPercent { get; }
-            public double? ArtifactMultiplier { get; }
+            public double SlowestTroopSpeed { get; }
+            public double BootsPercent { get; }
+            public double ArtifactMultiplier { get; }
             public bool ConfirmationAttempted { get; set; }
             public Guid PlanId { get; set; } = Guid.NewGuid();
             public Action? Persist { get; set; }

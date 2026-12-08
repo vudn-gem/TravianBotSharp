@@ -188,8 +188,9 @@ The Conquest page separates **Plan attack** from **Manage tasks**. Select a
 waiting, canceled, skipped, or expired task and choose **Edit selected** to load
 its settings into the plan form; **Confirm task update** replaces the original
 saved plan and schedules the revised attack. **Duplicate selected** loads the
-same settings as a new plan. Older saved plans may not contain troop speed,
-boots, or artifact settings, so fill those fields before confirming an edit.
+same settings as a new plan. Saved tasks retain troop speed, boots, and artifact
+settings; older plans without these values use defaults: speed 6, boots 0%,
+artifact multiplier 1.
 **Delete selected** removes a task from both the queue and saved history.
 **Delete all tasks** removes all saved Conquest tasks; it asks for confirmation
 when tasks are scheduled and refuses to delete while a task is executing or

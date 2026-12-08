@@ -58,6 +58,26 @@ namespace MainCore.Test
             finally { File.Delete(path); }
         }
 
+        [Fact]
+        public void LegacyPlansUseConquestFormDefaultsForMissingTravelSettings()
+        {
+            var task = new ConquestTask.Task(new(1), new(2), -3, 34, CreateTask().Waves,
+                Now.AddDays(1).AddHours(2), Now.AddDays(1), 0.4,
+                slowestTroopSpeed: null, bootsPercent: null, artifactMultiplier: null);
+            task.SlowestTroopSpeed.ShouldBe(ConquestTask.Task.DefaultSlowestTroopSpeed);
+            task.BootsPercent.ShouldBe(ConquestTask.Task.DefaultBootsPercent);
+            task.ArtifactMultiplier.ShouldBe(ConquestTask.Task.DefaultArtifactMultiplier);
+
+            var plan = ConquestPlanPersistence.Capture(task);
+            plan.SlowestTroopSpeed = null;
+            plan.BootsPercent = null;
+            plan.ArtifactMultiplier = null;
+            var restored = ConquestPlanPersistence.Restore(plan, Now, ownsVillage: true);
+            restored.SlowestTroopSpeed.ShouldBe(6);
+            restored.BootsPercent.ShouldBe(0);
+            restored.ArtifactMultiplier.ShouldBe(1);
+        }
+
         [Theory]
         [InlineData("Confirming", "Check in game")]
         [InlineData("Canceling", "Canceled")]
