@@ -196,6 +196,12 @@ not an exact one-way delay and does not automatically change the Network delay
 field. The result and application log include the initial Send request and
 Confirm-form readiness times, TBS final-Confirm click and request/response times,
 and when the outgoing attack row is observed on the Rally Point overview.
+Outgoing checks use the **Outgoing Troops** Link List entry, with a fallback to
+`/building?id=16&tt=1&filter=2&sortOrder=latestSentFirst` on the account's server.
+During Test delay, TBS waits for the Rally Point overview after final Confirm
+before navigating to Outgoing Troops and reading the attack rows.
+The selected origin village is verified (and selected by the fallback URL).
+The click-to-row measurement includes navigation to this outgoing overview.
 Select a
 waiting, canceled, skipped, or expired task and choose **Edit selected** to load
 its settings into the plan form; **Confirm task update** replaces the original

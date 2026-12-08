@@ -162,6 +162,16 @@ namespace MainCore.Services
                 try
                 {
                     await overview.WaitForAsync(new() { Timeout = 10_000 });
+                    var outgoing = await OutgoingTroopsNavigation.Open(browser, villageId, cancellationToken);
+                    if (outgoing.IsFailed)
+                    {
+                        browser.Logger.Warning(
+                            "Conquest delay test: could not open outgoing troops after Confirm: {Errors}. Check the game before retrying",
+                            string.Join("; ", outgoing.Errors.Select(error => error.Message)));
+                        return Result.Fail(outgoing.Errors).WithError(
+                            "Final Confirm was already clicked. Check the game before retrying; no automatic resend.");
+                    }
+                    await overview.WaitForAsync(new() { Timeout = 10_000 });
                     var tables = page.Locator("#content.buildRallyPoint .rallyPointOverviewContainer table.troop_details.outAttack, #content.buildRallyPoint .rallyPointOverviewContainer table.troop_details.outRaid");
                     var rows = await tables.EvaluateAllAsync<string[]>(
                         "nodes => nodes.map(node => (node.innerText || '').replace(/\\s+/g, ' ').trim())");
