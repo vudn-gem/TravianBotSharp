@@ -48,7 +48,7 @@
                             <TextBox x:Name="SpecialUpgradeMinimumMinutes" MinWidth="40" IsEnabled="{Binding IsChecked, ElementName=UseSpecialUpgrade}" />
                             <Label Content=" mins" />
                         </WrapPanel>
-                        <uc:RangeInputUc x:Name="UpgradeTaskDelay" Text="Upgrade task delay" Unit="milliseconds" />
+                        <uc:RangeInputUc x:Name="UpgradeTaskDelay" Text="Upgrade task delay" Unit="seconds" />
                     </StackPanel>
                 </Border>
                 <Border Style="{DynamicResource Box}">

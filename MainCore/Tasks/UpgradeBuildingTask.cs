@@ -81,7 +81,7 @@ namespace MainCore.Tasks
             using var context = contextFactory.CreateDbContext();
             var buffer = context.ByName(task.VillageId, VillageSettingEnums.UpgradeTaskDelayMin,
                 VillageSettingEnums.UpgradeTaskDelayMax);
-            task.ExecuteAt = earliest.AddMilliseconds(buffer);
+            task.ExecuteAt = earliest.AddSeconds(buffer);
         }
     }
 }
