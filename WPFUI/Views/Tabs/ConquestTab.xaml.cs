@@ -69,6 +69,7 @@ namespace WPFUI.Views.Tabs
                 this.Bind(ViewModel, vm => vm.BootsPercent, view => view.BootsPercent.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.ArtifactMultiplier, view => view.ArtifactMultiplier.Text).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.DelaySeconds, view => view.DelaySeconds.Text).DisposeWith(disposables);
+                this.Bind(ViewModel, vm => vm.PrepareSeconds, view => view.PrepareSeconds.Text).DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.TroopWaves, view => view.TroopWaves.ItemsSource).DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.TaskWaves, view => view.TaskWaves.ItemsSource).DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.AddWaveCommand, view => view.AddWaveButton).DisposeWith(disposables);

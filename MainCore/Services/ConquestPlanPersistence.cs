@@ -18,6 +18,7 @@ namespace MainCore.Services
             ArrivalAt = task.ArrivalAt,
             SendAt = task.SendAt,
             PrepareAt = task.PrepareAt,
+            PrepareSeconds = task.PrepareSeconds,
             DelaySeconds = task.DelaySeconds,
             SlowestTroopSpeed = task.SlowestTroopSpeed,
             BootsPercent = task.BootsPercent,
@@ -39,7 +40,8 @@ namespace MainCore.Services
                 plan.TargetX, plan.TargetY,
                 waves.Select(wave => new ConquestWave(wave.Troops, wave.CatapultTarget1, wave.CatapultTarget2)).ToArray(),
                 plan.ArrivalAt, plan.SendAt, plan.DelaySeconds,
-                plan.SlowestTroopSpeed, plan.BootsPercent, plan.ArtifactMultiplier)
+                plan.SlowestTroopSpeed, plan.BootsPercent, plan.ArtifactMultiplier,
+                plan.PrepareSeconds ?? ConquestTask.Task.DefaultPrepareSeconds)
             {
                 PlanId = plan.Id,
                 PrepareAt = plan.PrepareAt,

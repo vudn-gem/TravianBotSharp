@@ -11,6 +11,7 @@ namespace MainCore.Entities
         public DateTime ArrivalAt { get; set; }
         public DateTime SendAt { get; set; }
         public DateTime PrepareAt { get; set; }
+        public int? PrepareSeconds { get; set; }
         public double DelaySeconds { get; set; }
         public double? SlowestTroopSpeed { get; set; }
         public double? BootsPercent { get; set; }

@@ -5,6 +5,44 @@ namespace MainCore.Test
 {
     public class ConquestPlannerTest
     {
+        [Theory]
+        [InlineData(120)]
+        [InlineData(60)]
+        [InlineData(150)]
+        [InlineData(300)]
+        [InlineData(0)]
+        public void PreparationUsesConfiguredLeadTime(int seconds)
+        {
+            var now = new DateTime(2026, 1, 1);
+            var send = now.AddHours(1);
+            ConquestTask.Task.CalculatePrepareAt(send, seconds, now).ShouldBe(send.AddSeconds(-seconds));
+        }
+
+        [Fact]
+        public void PreparationStartsImmediatelyWhenLeadTimeHasPassed()
+        {
+            var now = new DateTime(2026, 1, 1);
+            ConquestTask.Task.CalculatePrepareAt(now.AddSeconds(30), 120, now).ShouldBe(now);
+            ConquestTask.Task.CalculatePrepareAt(now.AddSeconds(-1), int.MaxValue, now).ShouldBe(now);
+            Should.Throw<ArgumentOutOfRangeException>(() =>
+                ConquestTask.Task.CalculatePrepareAt(now.AddHours(1), -1, now));
+        }
+
+        [Fact]
+        public void TaskSchedulesConfiguredPreparationTime()
+        {
+            var send = DateTime.Now.AddHours(1);
+            var wave = new MainCore.Models.ConquestWave([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 99, null);
+            var task = new ConquestTask.Task(new(1), new(2), 0, 0, [wave], send.AddHours(1), send, 0,
+                prepareSeconds: 300);
+            task.PrepareSeconds.ShouldBe(300);
+            task.PrepareAt.ShouldBe(send.AddSeconds(-300));
+            task.ExecuteAt.ShouldBe(task.PrepareAt);
+            var defaultTask = new ConquestTask.Task(new(1), new(2), 0, 0, [wave], send.AddHours(1), send, 0);
+            defaultTask.PrepareSeconds.ShouldBe(120);
+            defaultTask.PrepareAt.ShouldBe(send.AddSeconds(-120));
+        }
+
         [Fact]
         public void DistanceWrapsAroundMapEdges()
         {

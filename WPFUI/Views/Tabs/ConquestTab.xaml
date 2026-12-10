@@ -107,6 +107,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0" Grid.Column="0" Margin="4">
                             <TextBlock Text="Origin village" />
@@ -156,6 +157,10 @@
                             <TextBox x:Name="DelaySeconds" />
                             <Button x:Name="TestNetworkDelayButton" Content="Test delay (real 1-troop attack)"
                                     HorizontalAlignment="Left" Margin="0,6,0,0" Padding="12,5" />
+                        </StackPanel>
+                        <StackPanel Grid.Row="5" Grid.Column="0" Margin="4">
+                            <TextBlock Text="Preparation time (seconds before send)" />
+                            <TextBox x:Name="PrepareSeconds" />
                         </StackPanel>
                     </Grid>
                     <TextBlock Margin="4,12,4,4"

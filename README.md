@@ -188,6 +188,15 @@ The Conquest page opens **Manage tasks** first and keeps **Plan attack** in a
 separate section. Choose **Add new task** to open a reset plan form with the
 currently selected village (or the first available village) and default timing
 and troop settings.
+Set **Preparation time (seconds before send)** for each attack; the default is
+120 seconds. TBS calculates the send time from the planned arrival, travel time,
+and network delay, then schedules preparation that many seconds before send.
+Changing preparation time does not change send or arrival time. If the scheduled
+preparation time has passed, the task becomes eligible immediately; other tasks
+or an offline account can still delay it. The value is retained when editing or
+duplicating a saved plan; older plans default to 120 seconds. Allow enough time
+for preparation and the final checks: starting too close to send time causes the
+attack to be skipped rather than sent late.
 Use **Test delay** to measure the final Confirm request after entering target
 coordinates. It sends a real one-troop normal attack using the first available
 non-Catapult, non-Hero troop, so the troop may be lost. The result is request-to-

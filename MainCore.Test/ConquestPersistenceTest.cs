@@ -14,7 +14,7 @@ namespace MainCore.Test
         private static ConquestTask.Task CreateTask() => new(
             new AccountId(1), new VillageId(2), -3, 34,
             [new ConquestWave([19, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0], 44, 41)],
-            Now.AddDays(1).AddHours(2), Now.AddDays(1), 0.4, 6, 25, 1.5)
+            Now.AddDays(1).AddHours(2), Now.AddDays(1), 0.4, 6, 25, 1.5, 300)
         {
             OriginName = "Home (-10|24)",
             Attempts = 1,
@@ -44,6 +44,7 @@ namespace MainCore.Test
                     restored.Key.ShouldBe(original.Key);
                     restored.OriginName.ShouldBe(original.OriginName);
                     restored.PrepareAt.ShouldBe(original.PrepareAt);
+                    restored.PrepareSeconds.ShouldBe(300);
                     restored.DelaySeconds.ShouldBe(0.4);
                     restored.SlowestTroopSpeed.ShouldBe(6);
                     restored.BootsPercent.ShouldBe(25);
@@ -72,10 +73,60 @@ namespace MainCore.Test
             plan.SlowestTroopSpeed = null;
             plan.BootsPercent = null;
             plan.ArtifactMultiplier = null;
+            plan.PrepareSeconds = null;
             var restored = ConquestPlanPersistence.Restore(plan, Now, ownsVillage: true);
             restored.SlowestTroopSpeed.ShouldBe(6);
             restored.BootsPercent.ShouldBe(0);
             restored.ArtifactMultiplier.ShouldBe(1);
+            restored.PrepareSeconds.ShouldBe(120);
+        }
+
+        [Fact]
+        public void LegacyDatabaseGainsPrepareSecondsColumnWithoutChangingExistingPlans()
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"tbs-conquest-legacy-{Guid.NewGuid():N}.db");
+            var options = new DbContextOptionsBuilder<AppDbContext>()
+                .UseSqlite($"Data Source={path};Pooling=False").Options;
+            try
+            {
+                using (var context = new AppDbContext(options))
+                {
+                    context.InitializeConquestPlans();
+                    context.ConquestPlans.Add(ConquestPlanPersistence.Capture(CreateTask()));
+                    context.SaveChanges();
+                    context.Database.ExecuteSqlRaw("""ALTER TABLE "ConquestPlans" DROP COLUMN "PrepareSeconds" """);
+                    context.InitializeConquestPlans();
+                    context.InitializeConquestPlans();
+                }
+                using (var context = new AppDbContext(options))
+                {
+                    var plan = context.ConquestPlans.Single();
+                    plan.PrepareSeconds.ShouldBeNull();
+                    ConquestPlanPersistence.Restore(plan, Now, true).PrepareSeconds.ShouldBe(120);
+                }
+            }
+            finally { File.Delete(path); }
+        }
+
+        [Fact]
+        public void RestoredPlanKeepsConfiguredLeadEvenWhenOriginalPreparationWasImmediate()
+        {
+            var send = DateTime.Now.AddMinutes(5);
+            var original = new ConquestTask.Task(new(1), new(2), -3, 34, CreateTask().Waves,
+                send.AddHours(1), send, 0.4, prepareSeconds: 600);
+            original.PrepareAt.ShouldBeLessThan(send);
+            var restored = ConquestPlanPersistence.Restore(
+                ConquestPlanPersistence.Capture(original), DateTime.Now, true);
+            restored.PrepareSeconds.ShouldBe(600);
+            restored.PrepareAt.ShouldBe(original.PrepareAt);
+            restored.ExecuteAt.ShouldBeLessThan(send);
+
+            var futureSend = DateTime.Now.AddHours(1);
+            var future = new ConquestTask.Task(new(1), new(2), -3, 34, CreateTask().Waves,
+                futureSend.AddHours(1), futureSend, 0.4, prepareSeconds: 300);
+            var futureRestored = ConquestPlanPersistence.Restore(
+                ConquestPlanPersistence.Capture(future), DateTime.Now, true);
+            futureRestored.ExecuteAt.ShouldBe(futureSend.AddSeconds(-300));
         }
 
         [Theory]
@@ -171,13 +222,16 @@ namespace MainCore.Test
                 var outbox = new ReportNotificationOutbox(Path.Combine(Path.GetTempPath(), $"tbs-unused-{Guid.NewGuid():N}.db"));
                 var manager = new TaskManager(new RxQueue(factory), factory, logger,
                     new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
-                var original = CreateTask();
+                var originalSend = DateTime.Now.AddDays(1);
+                var original = new ConquestTask.Task(new(1), new(2), -3, 34, CreateTask().Waves,
+                    originalSend.AddHours(2), originalSend, 0.4, prepareSeconds: 120);
                 manager.TryAdd(original).ShouldBeTrue();
 
+                var updatedSend = DateTime.Now.AddDays(2);
                 var replacement = new ConquestTask.Task(
                     new(1), new(2), -8, 41,
                     [new ConquestWave([21, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0], 4, 25)],
-                    Now.AddDays(2), Now.AddDays(2).AddHours(-1), 0.7, 5, 15, 2)
+                    updatedSend.AddHours(1), updatedSend, 0.7, 5, 15, 2, 60)
                 {
                     OriginName = "Changed origin",
                 };
@@ -185,6 +239,7 @@ namespace MainCore.Test
                 replacement.PlanId.ShouldBe(original.PlanId);
                 manager.GetConquests(new AccountId(1)).Single().ShouldBeSameAs(replacement);
                 manager.GetTaskList(new AccountId(1)).OfType<ConquestTask.Task>().Single().ShouldBeSameAs(replacement);
+                replacement.ExecuteAt.ShouldBe(updatedSend.AddSeconds(-60));
                 using (var context = new AppDbContext(options))
                 {
                     var saved = context.ConquestPlans.Single();
@@ -193,7 +248,25 @@ namespace MainCore.Test
                     saved.SlowestTroopSpeed.ShouldBe(5);
                     saved.BootsPercent.ShouldBe(15);
                     saved.ArtifactMultiplier.ShouldBe(2);
+                    saved.PrepareSeconds.ShouldBe(60);
                 }
+
+                var duplicateSend = updatedSend.AddMinutes(10);
+                var duplicate = new ConquestTask.Task(
+                    replacement.AccountId, replacement.VillageId, replacement.TargetX, replacement.TargetY,
+                    replacement.Waves, replacement.ArrivalAt.AddMinutes(10), duplicateSend,
+                    replacement.DelaySeconds, replacement.SlowestTroopSpeed, replacement.BootsPercent,
+                    replacement.ArtifactMultiplier, 150);
+                manager.TryAdd(duplicate).ShouldBeTrue();
+                duplicate.ExecuteAt.ShouldBe(duplicateSend.AddSeconds(-150));
+                var restarted = new TaskManager(new RxQueue(factory), factory, logger,
+                    new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
+                restarted.RestoreConquests();
+                var restored = restarted.GetConquests(new AccountId(1));
+                restored.Single(task => task.PlanId == replacement.PlanId).PrepareSeconds.ShouldBe(60);
+                restored.Single(task => task.PlanId == duplicate.PlanId).PrepareSeconds.ShouldBe(150);
+                restored.Single(task => task.PlanId == duplicate.PlanId).ExecuteAt.ShouldBe(duplicateSend.AddSeconds(-150));
+                manager.DeleteConquest(new AccountId(1), duplicate).ShouldBeTrue();
 
                 manager.DeleteConquest(new AccountId(1), replacement).ShouldBeTrue();
                 manager.GetConquests(new AccountId(1)).ShouldBeEmpty();

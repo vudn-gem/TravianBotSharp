@@ -78,6 +78,8 @@ namespace MainCore.Infrasturecture.Persistence
                 if (!columns.Contains(column))
                     Database.ExecuteSqlRaw($"ALTER TABLE \"ConquestPlans\" ADD COLUMN \"{column}\" REAL NULL");
             }
+            if (!columns.Contains("PrepareSeconds"))
+                Database.ExecuteSqlRaw("""ALTER TABLE "ConquestPlans" ADD COLUMN "PrepareSeconds" INTEGER NULL""");
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

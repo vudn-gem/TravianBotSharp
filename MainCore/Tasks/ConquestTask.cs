@@ -13,6 +13,7 @@ namespace MainCore.Tasks
             public const double DefaultSlowestTroopSpeed = 6;
             public const double DefaultBootsPercent = 0;
             public const double DefaultArtifactMultiplier = 1;
+            public const int DefaultPrepareSeconds = 120;
 
             public Task(
                 AccountId accountId,
@@ -25,8 +26,10 @@ namespace MainCore.Tasks
                 double delaySeconds,
                 double? slowestTroopSpeed = DefaultSlowestTroopSpeed,
                 double? bootsPercent = DefaultBootsPercent,
-                double? artifactMultiplier = DefaultArtifactMultiplier) : base(accountId, villageId)
+                double? artifactMultiplier = DefaultArtifactMultiplier,
+                int prepareSeconds = DefaultPrepareSeconds) : base(accountId, villageId)
             {
+                ArgumentOutOfRangeException.ThrowIfNegative(prepareSeconds);
                 TargetX = targetX;
                 TargetY = targetY;
                 Waves = Array.AsReadOnly(waves.ToArray());
@@ -36,7 +39,8 @@ namespace MainCore.Tasks
                 SlowestTroopSpeed = slowestTroopSpeed ?? DefaultSlowestTroopSpeed;
                 BootsPercent = bootsPercent ?? DefaultBootsPercent;
                 ArtifactMultiplier = artifactMultiplier ?? DefaultArtifactMultiplier;
-                ExecuteAt = Max(DateTime.Now, sendAt.AddMinutes(-2));
+                PrepareSeconds = prepareSeconds;
+                ExecuteAt = CalculatePrepareAt(sendAt, prepareSeconds, DateTime.Now);
                 PrepareAt = ExecuteAt;
             }
 
@@ -49,6 +53,7 @@ namespace MainCore.Tasks
             public double SlowestTroopSpeed { get; }
             public double BootsPercent { get; }
             public double ArtifactMultiplier { get; }
+            public int PrepareSeconds { get; }
             public bool ConfirmationAttempted { get; set; }
             public Guid PlanId { get; set; } = Guid.NewGuid();
             public Action? Persist { get; set; }
@@ -91,7 +96,12 @@ namespace MainCore.Tasks
                 string.Join(",", Waves.Select(wave =>
                     $"{string.Join("/", wave.Troops)}:{wave.CatapultTarget1}:{wave.CatapultTarget2}"));
 
-            private static DateTime Max(DateTime left, DateTime right) => left > right ? left : right;
+            public static DateTime CalculatePrepareAt(DateTime sendAt, int prepareSeconds, DateTime now)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(prepareSeconds);
+                var lead = TimeSpan.FromSeconds(prepareSeconds);
+                return sendAt <= now || sendAt - now <= lead ? now : sendAt - lead;
+            }
         }
 
         private async ValueTask<Result> HandleAsync(Task task, CancellationToken cancellationToken)

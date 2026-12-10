@@ -231,6 +231,7 @@ namespace MainCore.UI.ViewModels.Tabs
             BootsPercent = ConquestTask.Task.DefaultBootsPercent.ToString(CultureInfo.InvariantCulture);
             ArtifactMultiplier = ConquestTask.Task.DefaultArtifactMultiplier.ToString(CultureInfo.InvariantCulture);
             DelaySeconds = "0.4";
+            PrepareSeconds = ConquestTask.Task.DefaultPrepareSeconds.ToString(CultureInfo.InvariantCulture);
             TroopWaves.Clear();
             var wave = new ConquestWaveViewModel(1);
             wave.SetTribe(_originTribe);
@@ -322,6 +323,9 @@ namespace MainCore.UI.ViewModels.Tabs
 
         [Reactive]
         private string _delaySeconds = "0.4";
+
+        [Reactive]
+        private string _prepareSeconds = ConquestTask.Task.DefaultPrepareSeconds.ToString(CultureInfo.InvariantCulture);
 
         [Reactive]
         private DateTime? _arrivalDate = DateTime.Today.AddDays(1);
@@ -512,6 +516,7 @@ namespace MainCore.UI.ViewModels.Tabs
             BootsPercent = task.BootsPercent.ToString(CultureInfo.InvariantCulture);
             ArtifactMultiplier = task.ArtifactMultiplier.ToString(CultureInfo.InvariantCulture);
             DelaySeconds = task.DelaySeconds.ToString(CultureInfo.InvariantCulture);
+            PrepareSeconds = task.PrepareSeconds.ToString(CultureInfo.InvariantCulture);
 
             TroopWaves.Clear();
             using (var context = _contextFactory.CreateDbContext())
@@ -541,6 +546,7 @@ namespace MainCore.UI.ViewModels.Tabs
             var plan = result.Value;
             PlanPreview =
                 $"Distance: {plan.Calculation.Distance:F2} fields | Travel: {plan.Calculation.TravelTime:hh\\:mm\\:ss}" +
+                $"{Environment.NewLine}Prepare: {ConquestTask.Task.CalculatePrepareAt(plan.Calculation.SendAt, plan.PrepareSeconds, DateTime.Now):yyyy-MM-dd HH:mm:ss}" +
                 $"{Environment.NewLine}Send: {plan.Calculation.SendAt:yyyy-MM-dd HH:mm:ss}" +
                 $"{Environment.NewLine}Arrive: {plan.ArrivalAt:yyyy-MM-dd HH:mm:ss} | Waves: {plan.Waves.Count}";
         }
@@ -697,7 +703,8 @@ namespace MainCore.UI.ViewModels.Tabs
                 plan.DelaySeconds,
                 plan.SlowestTroopSpeed,
                 plan.BootsPercent,
-                plan.ArtifactMultiplier)
+                plan.ArtifactMultiplier,
+                plan.PrepareSeconds)
             {
                 OriginName = Villages.SelectedItem?.Content ?? plan.VillageId.Value.ToString(),
             };
@@ -727,7 +734,7 @@ namespace MainCore.UI.ViewModels.Tabs
 
             await _dialogService.SendMessage(
                 "Information",
-                $"{(editingTask is null ? "Added" : "Updated")} conquest task. Scheduled to prepare at {(DateTime.Now > plan.Calculation.SendAt.AddMinutes(-2) ? DateTime.Now : plan.Calculation.SendAt.AddMinutes(-2)):yyyy-MM-dd HH:mm:ss}.");
+                $"{(editingTask is null ? "Added" : "Updated")} conquest task. Scheduled to prepare at {task.PrepareAt:yyyy-MM-dd HH:mm:ss}.");
         }
 
         private Result<PlannedConquest> TryBuildPlan()
@@ -743,6 +750,9 @@ namespace MainCore.UI.ViewModels.Tabs
                 !double.TryParse(ArtifactMultiplier, NumberStyles.Float, CultureInfo.InvariantCulture, out var artifact) ||
                 !double.TryParse(DelaySeconds, NumberStyles.Float, CultureInfo.InvariantCulture, out var delay))
                 return Result.Fail("Speed, boots, artifact, and delay values must be valid numbers (use '.' for decimals).");
+            if (!int.TryParse(PrepareSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var prepareSeconds) ||
+                prepareSeconds < 0)
+                return Result.Fail("Prepare time must be a non-negative whole number of seconds.");
             if (ArrivalDate is null ||
                 !TimeOnly.TryParseExact(ArrivalTime, ["H:mm:ss", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
                 return Result.Fail("Choose an arrival date and enter the time as HH:mm:ss.");
@@ -800,6 +810,7 @@ namespace MainCore.UI.ViewModels.Tabs
                 speed,
                 boots,
                 artifact,
+                prepareSeconds,
                 waves));
         }
 
@@ -822,6 +833,7 @@ namespace MainCore.UI.ViewModels.Tabs
             double SlowestTroopSpeed,
             double BootsPercent,
             double ArtifactMultiplier,
+            int PrepareSeconds,
             IReadOnlyList<ConquestWave> Waves);
     }
 }
