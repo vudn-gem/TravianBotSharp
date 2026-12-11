@@ -10,13 +10,7 @@ namespace MainCore.Services
             var originalVillage = await VillagePanelParser.GetCurrentVillageId(page);
             try
             {
-                var result = await browser.Click(page.Locator("a.reports[accesskey='5']"));
-                if (result.IsFailed) { Warn(result); return; }
-                result = await browser.Click(page.Locator("a.tabItem[href='/report/offensive']"));
-                if (result.IsFailed) { Warn(result); return; }
-                result = await browser.Wait(page.Locator("a.tabItem[href='/report/offensive']"));
-                if (result.IsFailed) { Warn(result); return; }
-                var reports = await OffensiveReportParser.ReadUnreadLostReports(page);
+                var reports = await LostReportNavigation.Open(browser, cancellationToken);
                 if (reports.IsFailed) { Warn(Result.Fail(reports.Errors)); return; }
                 var listUrl = new Uri(page.Url);
                 foreach (var report in reports.Value)
@@ -32,7 +26,7 @@ namespace MainCore.Services
                     }
                     try
                     {
-                        result = await ProcessReport(url.AbsoluteUri, cancellationToken);
+                        var result = await ProcessReport(url.AbsoluteUri, cancellationToken);
                         if (result.IsFailed)
                             browser.Logger.Warning("Lost report {ReportId} target skipped: {Reason}", report.Id, result.Errors[0].Message);
                     }

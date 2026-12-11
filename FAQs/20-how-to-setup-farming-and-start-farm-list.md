@@ -33,6 +33,12 @@ clicked, or opens the wrong page or village, TBS logs a warning in the Debug log
 and falls back to the Farm List URL. The target's village is checked before
 scanning or sending.
 
+When checking lost reports before farming, TBS first uses the **Lost Report**
+link in the game's Link list. If it is unavailable or opens the wrong page,
+TBS tries `/report/offensive` on the account's current server, then falls back
+to the Reports menu and Offensive tab. Each route must open a recognizable
+offensive report list before targets are processed.
+
 Starting the regular farm list does not require the current village to own each
 farm list. TBS first uses the Farm List shortcut in the current village. If that
 shortcut is unavailable because the village has no Rally Point, TBS switches to
