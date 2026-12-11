@@ -8,7 +8,7 @@ namespace MainCore.Services
     public sealed class TelegramCommandDispatcher(
         IDbContextFactory<AppDbContext> contextFactory, TaskManager taskManager, RxQueue rxQueue)
     {
-        private sealed record Command(string Name, int Arguments, string Usage, string Description);
+        private sealed record Command(string Name, int Arguments, string Usage, string Description, bool OptionalTime = false);
 
         private static readonly Command[] Commands =
         [
@@ -24,6 +24,10 @@ namespace MainCore.Services
             new("hero_farm", 2, "/hero_farm <account-id> <farm-list-id>", "Queue Hero clear oasis using saved settings."),
             new("pause", 1, "/pause <account-id>", "Pause an online account."),
             new("resume", 1, "/resume <account-id>", "Resume a paused account; does not log in an offline account."),
+            new("sleep", 1, "/sleep <account-id> [time(minutes)]", "Sleep now, optionally waking after the given minutes.", true),
+            new("wakeup", 1, "/wakeup <account-id> [time(minutes)]", "Wake now, optionally sleeping again after the given minutes.", true),
+            new("onsleep", 2, "/onsleep <account-id> <time(minutes)>", "Schedule sleep after the given minutes if the account is active."),
+            new("onwakeup", 2, "/onwakeup <account-id> <time(minutes)>", "Schedule wakeup after the given minutes if the account is sleeping."),
             new("start_farm", 1, "/start_farm <account-id>", "Queue Start farm list using saved settings."),
             new("stop_farm", 1, "/stop_farm <account-id>", "Remove Start farm list; an in-progress send may finish."),
         ];
@@ -36,7 +40,9 @@ namespace MainCore.Services
             var command = Commands.SingleOrDefault(x => x.Name == name);
             if (!parts[0].StartsWith('/') || command is null)
                 return "Unknown command. Send /tbs_command for available commands.";
-            if (parts.Length != command.Arguments + 1) return $"Usage: {command.Usage}";
+            if (parts.Length < command.Arguments + 1 ||
+                parts.Length > command.Arguments + 1 + (command.OptionalTime ? 1 : 0))
+                return $"Usage: {command.Usage}";
             if (command.Arguments == 0 && name == "tbs_command")
                 return "[TBS] Commands\n" + string.Join("\n", Commands.Select(x => $"{x.Usage} - {x.Description}")) +
                     "\nSend commands as plain text." +
@@ -122,6 +128,52 @@ namespace MainCore.Services
                         if (queue.Status != StatusEnums.Paused) return $"Cannot resume: account is {queue.Status}. Log in using TBS if offline.";
                         taskManager.SetStatus(accountId, StatusEnums.Online);
                         return $"Account {accountValue} resumed.";
+                    case "sleep":
+                    case "wakeup":
+                    case "onsleep":
+                    case "onwakeup":
+                        if (queue.Status != StatusEnums.Online)
+                            return $"Cannot {name}: account is {queue.Status}.";
+                        TimeSpan? minutes = null;
+                        if (parts.Length > 2)
+                        {
+                            if (!TryMinutes(parts[2], out var parsedMinutes))
+                                return $"Usage: {command.Usage}. Time must be a positive number of minutes.";
+                            minutes = parsedMinutes;
+                        }
+
+                        var sleepTask = queue.Tasks.OfType<SleepTask.Task>().FirstOrDefault();
+                        if (sleepTask is null) return "No sleep task is queued for this account.";
+                        if (name is "sleep" or "onsleep")
+                        {
+                            if (sleepTask.Stage == StageEnums.Executing)
+                                return "Account is already sleeping.";
+                            if (name == "onsleep")
+                            {
+                                sleepTask.ExecuteAt = DateTime.Now.Add(minutes!.Value);
+                                rxQueue.Enqueue(new TasksModified(accountId));
+                                return $"Account {accountValue} will sleep in {(int)minutes.Value.TotalMinutes} minutes.";
+                            }
+                            sleepTask.SetNextSleepDuration(minutes);
+                            sleepTask.ExecuteAt = DateTime.Now;
+                            rxQueue.Enqueue(new TasksModified(accountId));
+                            return minutes is null
+                                ? $"Account {accountValue} will sleep now using its saved sleep duration."
+                                : $"Account {accountValue} will sleep now and wake in {(int)minutes.Value.TotalMinutes} minutes.";
+                        }
+
+                        if (sleepTask.Stage != StageEnums.Executing)
+                            return "Account is not sleeping.";
+                        var wakeUpAt = DateTimeOffset.Now.Add(name == "wakeup"
+                            ? TimeSpan.Zero
+                            : minutes!.Value);
+                        sleepTask.RequestWakeUp(
+                            wakeUpAt, name == "wakeup" ? minutes : null, resetNextWorkDuration: name == "wakeup");
+                        return name == "wakeup"
+                            ? minutes is null
+                                ? $"Account {accountValue} will wake up now."
+                                : $"Account {accountValue} will wake up now and sleep again in {(int)minutes.Value.TotalMinutes} minutes."
+                            : $"Account {accountValue} will wake up in {(int)minutes!.Value.TotalMinutes} minutes.";
                     case "start_farm":
                         if (!context.BooleanByName(accountId, AccountSettingEnums.UseStartAllButton) &&
                             !context.FarmLists.Any(x => x.AccountId == accountValue && x.IsActive))
@@ -160,6 +212,16 @@ namespace MainCore.Services
 
         private static bool TryId(string value, out int id) =>
             int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
+
+        private static bool TryMinutes(string value, out TimeSpan duration)
+        {
+            duration = default;
+            if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) || minutes <= 0)
+                return false;
+            if (minutes > (DateTime.MaxValue - DateTime.Now).TotalMinutes) return false;
+            duration = TimeSpan.FromMinutes(minutes);
+            return true;
+        }
 
         private static string Label(string value) =>
             new string(value.Replace('\n', ' ').Replace('\r', ' ').Take(200).ToArray());

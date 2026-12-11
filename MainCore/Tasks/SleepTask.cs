@@ -17,7 +17,63 @@ namespace MainCore.Tasks
     {
         public sealed class Task(AccountId accountId) : AccountTask(accountId)
         {
+            private TimeSpan? _nextSleepDuration;
+            private TimeSpan? _nextWorkDuration;
+            private DateTimeOffset? _requestedWakeUpAt;
+
             protected override string TaskName => "Sleep";
+
+            public void SetNextSleepDuration(TimeSpan? duration)
+            {
+                lock (this) _nextSleepDuration = duration;
+            }
+
+            public TimeSpan GetSleepDuration(TimeSpan fallback)
+            {
+                lock (this)
+                {
+                    var duration = _nextSleepDuration ?? fallback;
+                    _nextSleepDuration = null;
+                    return duration;
+                }
+            }
+
+            public void RequestWakeUp(
+                DateTimeOffset wakeUpAt, TimeSpan? nextWorkDuration, bool resetNextWorkDuration = false)
+            {
+                lock (this)
+                {
+                    _requestedWakeUpAt = wakeUpAt;
+                    if (nextWorkDuration is not null || resetNextWorkDuration)
+                        _nextWorkDuration = nextWorkDuration;
+                }
+            }
+
+            public DateTimeOffset GetWakeUpAt(DateTimeOffset fallback)
+            {
+                lock (this) return _requestedWakeUpAt ?? fallback;
+            }
+
+            public bool IsWakeUpDue(DateTimeOffset defaultWakeUpAt, DateTimeOffset now)
+            {
+                lock (this)
+                {
+                    var wakeUpAt = _requestedWakeUpAt ?? defaultWakeUpAt;
+                    if (wakeUpAt > now) return false;
+                    _requestedWakeUpAt = null;
+                    return true;
+                }
+            }
+
+            public TimeSpan GetWorkDuration(TimeSpan fallback)
+            {
+                lock (this)
+                {
+                    var duration = _nextWorkDuration ?? fallback;
+                    _nextWorkDuration = null;
+                    return duration;
+                }
+            }
         }
 
         private async ValueTask<Result> HandleAsync(
@@ -27,10 +83,10 @@ namespace MainCore.Tasks
             taskManager.Remove<StartFarmListTask.Task>(task.AccountId);
             await browser.Shutdown();
             if (cancellationToken.IsCancellationRequested) return Cancel.Error;
-            var sleepDuration = GetSleepDuration(task.AccountId);
+            var sleepDuration = task.GetSleepDuration(GetSleepDuration(task.AccountId));
             var expectedWakeUp = DateTimeOffset.Now.Add(sleepDuration);
             sleepNotificationService.NotifySleep(task.AccountId, sleepDuration, expectedWakeUp);
-            var sleepResult = await Sleep(expectedWakeUp, cancellationToken);
+            var sleepResult = await Sleep(task, expectedWakeUp, cancellationToken);
             if (sleepResult.IsFailed) return sleepResult;
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -39,7 +95,7 @@ namespace MainCore.Tasks
             cancellationToken.ThrowIfCancellationRequested();
             await openBrowserCommand.HandleAsync(new(task.AccountId, access), cancellationToken);
 
-            var activityDuration = GetWorkDuration(task.AccountId);
+            var activityDuration = task.GetWorkDuration(GetWorkDuration(task.AccountId));
             task.ExecuteAt = DateTime.Now.Add(activityDuration);
             sleepNotificationService.NotifyWakeUp(task.AccountId, access.Username, activityDuration);
             return Result.Ok();
@@ -51,15 +107,17 @@ namespace MainCore.Tasks
             return await context.GetValidAccess(accountId);
         }
 
-        private async Task<Result> Sleep(DateTimeOffset expectedWakeUp, CancellationToken cancellationToken)
+        private async Task<Result> Sleep(Task task, DateTimeOffset expectedWakeUp, CancellationToken cancellationToken)
         {
             int lastMinute = 0;
             while (true)
             {
                 if (cancellationToken.IsCancellationRequested) return Cancel.Error;
 
-                var timeRemaining = expectedWakeUp - DateTimeOffset.Now;
-                if (timeRemaining < TimeSpan.Zero) return Result.Ok();
+                var now = DateTimeOffset.Now;
+                var wakeUpAt = task.GetWakeUpAt(expectedWakeUp);
+                if (task.IsWakeUpDue(expectedWakeUp, now)) return Result.Ok();
+                var timeRemaining = wakeUpAt - now;
                 try
                 {
                     await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);

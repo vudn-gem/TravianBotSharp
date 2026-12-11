@@ -64,7 +64,7 @@ namespace MainCore.Test
         {
             var help = await Execute("/tbs_command");
             foreach (var command in new[] { "/tbs_command", "/accounts", "/status", "/farm_lists", "/hero_farm", "/pause",
-                "/resume", "/start_farm", "/stop_farm" })
+                "/resume", "/sleep", "/wakeup", "/onsleep", "/onwakeup", "/start_farm", "/stop_farm" })
                 help.ShouldContain(command);
             foreach (var command in new[] { "/active <account-id> <farm-list-id>", "/deactive <account-id> <farm-list-id>",
                 "/active_oasis <account-id> <farm-list-id>", "/deactive_oasis <account-id> <farm-list-id>",
@@ -117,11 +117,66 @@ namespace MainCore.Test
         [InlineData("/active 999 10", "Account not found")]
         [InlineData("/check_oasis 1", "Usage:")]
         [InlineData("/check_oasis 1 nope", "positive integers")]
+        [InlineData("/sleep", "Usage:")]
+        [InlineData("/sleep 1 0", "positive number of minutes")]
+        [InlineData("/sleep 1 -2", "positive number of minutes")]
+        [InlineData("/wakeup 1 2147483647", "positive number of minutes")]
+        [InlineData("/wakeup 1 5 extra", "Usage:")]
+        [InlineData("/onsleep 1", "Usage:")]
+        [InlineData("/onsleep 1 nope", "positive number of minutes")]
+        [InlineData("/onwakeup 1 0", "positive number of minutes")]
         public async Task RejectsInvalidCommandsWithoutQueueing(string command, string expected)
         {
             (await Execute(command)).ShouldContain(expected);
             _manager.GetTaskList(new(1)).ShouldBeEmpty();
             _manager.GetTaskList(new(2)).ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task SleepCommandsRescheduleSleepAndWakePhases()
+        {
+            var id = new AccountId(1);
+            _manager.SetStatus(id, StatusEnums.Online);
+            var sleepTask = new SleepTask.Task(id) { ExecuteAt = DateTime.Now.AddHours(1) };
+            _manager.Add(sleepTask);
+
+            var beforeSleep = DateTime.Now;
+            (await Execute("/onsleep 1 30")).ShouldContain("will sleep in 30 minutes");
+            sleepTask.ExecuteAt.ShouldBeGreaterThan(beforeSleep.AddMinutes(29));
+            sleepTask.ExecuteAt.ShouldBeLessThan(beforeSleep.AddMinutes(31));
+
+            (await Execute("/sleep 1 45")).ShouldContain("wake in 45 minutes");
+            sleepTask.ExecuteAt.ShouldBeLessThan(DateTime.Now.AddSeconds(1));
+            sleepTask.GetSleepDuration(TimeSpan.FromMinutes(5)).ShouldBe(TimeSpan.FromMinutes(45));
+            (await Execute("/sleep 1 45 10")).ShouldContain("Usage:");
+
+            sleepTask.Stage = StageEnums.Executing;
+            var beforeWake = DateTimeOffset.Now;
+            (await Execute("/onwakeup 1 60")).ShouldContain("wake up in 60 minutes");
+            var scheduledWake = sleepTask.GetWakeUpAt(DateTimeOffset.MaxValue);
+            scheduledWake.ShouldBeGreaterThan(beforeWake.AddMinutes(59));
+            scheduledWake.ShouldBeLessThan(DateTimeOffset.Now.AddMinutes(61));
+
+            (await Execute("/wakeup 1 20")).ShouldContain("sleep again in 20 minutes");
+            var immediateWake = sleepTask.GetWakeUpAt(DateTimeOffset.MaxValue);
+            immediateWake.ShouldBeGreaterThanOrEqualTo(beforeWake);
+            immediateWake.ShouldBeLessThan(DateTimeOffset.Now.AddSeconds(1));
+            sleepTask.GetWorkDuration(TimeSpan.FromMinutes(5)).ShouldBe(TimeSpan.FromMinutes(20));
+            (await Execute("/onsleep 1 10")).ShouldContain("already sleeping");
+        }
+
+        [Theory]
+        [InlineData("/sleep 1", StatusEnums.Offline, StageEnums.Waiting, "account is Offline")]
+        [InlineData("/sleep 1", StatusEnums.Online, StageEnums.Executing, "already sleeping")]
+        [InlineData("/wakeup 1", StatusEnums.Online, StageEnums.Waiting, "not sleeping")]
+        [InlineData("/onwakeup 1 10", StatusEnums.Online, StageEnums.Waiting, "not sleeping")]
+        public async Task SleepCommandsRequireTheMatchingAccountState(
+            string command, StatusEnums status, StageEnums stage, string expected)
+        {
+            var id = new AccountId(1);
+            _manager.SetStatus(id, status);
+            _manager.Add(new SleepTask.Task(id) { Stage = stage });
+            (await Execute(command)).ShouldContain(expected);
         }
 
         [Fact]
