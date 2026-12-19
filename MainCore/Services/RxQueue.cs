@@ -77,6 +77,9 @@ namespace MainCore.Services
                 {
                     taskManager.Add(trainTroopTask);
                 }
+                var smithyTask = new SmithyUpgradeTask.Task(accountId, village);
+                if (smithyTask.CanStart(context) && !taskManager.IsExist<SmithyUpgradeTask.Task>(accountId, village))
+                    taskManager.Add(smithyTask);
             }
             var hasBuildJobVillages = context.Villages
                 .Where(x => x.AccountId == accountId.Value)

@@ -72,5 +72,9 @@
         EvasionX,
         EvasionY,
         EvasionLeadSeconds,
+
+        SmithyUpgradeEnable,
+        SmithyUpgradeTroop,
+        SmithyUpgradeTargetLevel,
     }
 }

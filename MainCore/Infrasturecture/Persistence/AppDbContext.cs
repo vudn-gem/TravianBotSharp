@@ -327,6 +327,9 @@ namespace MainCore.Infrasturecture.Persistence
             {VillageSettingEnums.EvasionX, 0 },
             {VillageSettingEnums.EvasionY, 0 },
             {VillageSettingEnums.EvasionLeadSeconds, 120 },
+            {VillageSettingEnums.SmithyUpgradeEnable, 0 },
+            {VillageSettingEnums.SmithyUpgradeTroop, 0 },
+            {VillageSettingEnums.SmithyUpgradeTargetLevel, 20 },
         }.ToImmutableDictionary();
 
         public void FillVillageSettings()

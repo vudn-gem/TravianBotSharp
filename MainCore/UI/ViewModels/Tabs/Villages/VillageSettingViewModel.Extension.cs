@@ -4,6 +4,18 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
     {
         public static void TriggerTask(this AppDbContext context, TaskManager taskManager, AccountId accountId, VillageId villageId, Dictionary<VillageSettingEnums, int> settings)
         {
+            if (settings.Keys.Any(key => key is VillageSettingEnums.SmithyUpgradeEnable or
+                VillageSettingEnums.SmithyUpgradeTroop or VillageSettingEnums.SmithyUpgradeTargetLevel or
+                VillageSettingEnums.UseHeroResourceForBuilding))
+            {
+                var task = new SmithyUpgradeTask.Task(accountId, villageId);
+                if (task.CanStart(context))
+                {
+                    taskManager.AddOrUpdate(task);
+                }
+                else taskManager.Remove<SmithyUpgradeTask.Task>(accountId, villageId);
+            }
+
             if (settings.Keys.Any(key => key is VillageSettingEnums.EvasionEnable or
                 VillageSettingEnums.EvasionTrainTroop or VillageSettingEnums.EvasionResourceVillage or
                 VillageSettingEnums.EvasionTroopEnable or VillageSettingEnums.EvasionX or

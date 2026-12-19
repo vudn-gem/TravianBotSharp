@@ -159,10 +159,24 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
             settings.TryAdd(VillageSettingEnums.EvasionX, 0);
             settings.TryAdd(VillageSettingEnums.EvasionY, 0);
             settings.TryAdd(VillageSettingEnums.EvasionLeadSeconds, 120);
+            settings.TryAdd(VillageSettingEnums.SmithyUpgradeEnable, 0);
+            settings.TryAdd(VillageSettingEnums.SmithyUpgradeTroop, 0);
+            settings.TryAdd(VillageSettingEnums.SmithyUpgradeTargetLevel, 20);
             using var context = _contextFactory.CreateDbContext();
             // Tribe is local to the village and is never imported.
             var localTribe = context.ByName(VillageId, VillageSettingEnums.Tribe);
             settings[VillageSettingEnums.Tribe] = localTribe;
+            var smithyEnabled = settings[VillageSettingEnums.SmithyUpgradeEnable];
+            var smithyTroop = (TroopEnums)settings[VillageSettingEnums.SmithyUpgradeTroop];
+            var smithyTarget = settings[VillageSettingEnums.SmithyUpgradeTargetLevel];
+            var tribe = (TribeEnums)localTribe;
+            if (smithyEnabled is not (0 or 1) || smithyEnabled == 1 &&
+                (smithyTarget is < 1 or > 20 ||
+                 !tribe.GetInfantryTroops().Concat(tribe.GetCavalryTroops()).Concat(tribe.GetSiegeTroops()).Contains(smithyTroop)))
+            {
+                await _dialogService.SendMessage("Error", "Invalid Smithy upgrade settings for this village's tribe.");
+                return;
+            }
             var evasion = EvasionSettings.Read(context, AccountId, VillageId, settings);
             if (evasion.IsFailed)
             {

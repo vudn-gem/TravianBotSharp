@@ -25,6 +25,7 @@
 - Auto claim daily quest/ village quest
 - Auto NPC
 - Auto train troop
+- Auto upgrade one troop type in the Smithy to a chosen level
 - Telegram notifications when the unread report badge increases after starting farm lists
 - Telegram alerts for incoming attack/raid after tasks, with a 10-minute fallback
 - Telegram alerts when an account pauses automatically due to an error
@@ -33,6 +34,26 @@
 ## Tech specification
 
 Currently, TBS only runs on Windows.
+
+## Smithy troop upgrades
+
+In **Villages / Settings / Smithy troop upgrades**, enable the feature, select
+a troop from the village's tribe and set a target level from 1 to 20. The bot
+waits while any Smithy research is in
+progress, and stops when the selected troop reaches the target. It checks again
+every five minutes when research is running or an upgrade is unavailable.
+When resources are insufficient, it waits until the displayed ready time when
+available, otherwise it checks again after five minutes. **Use hero resources
+when lack of resources** also applies to the selected
+Smithy troop: the bot transfers only the missing amounts when Hero inventory
+and village capacity can cover the upgrade. Unavailable or
+unrecognized troops and missing buildings are reported in the logs. When
+**Use special upgrade method** is enabled in Upgrade settings, the bot can use
+the video-accelerated Smithy button if the normal duration exceeds the same
+configured minimum; zero allows any duration. It falls back to the normal button
+when the accelerated button or duration is unavailable. It never uses Gold.
+If a click fails or the result is uncertain, the account pauses: check the game
+before resuming.
 
 ## Evasion preparation
 

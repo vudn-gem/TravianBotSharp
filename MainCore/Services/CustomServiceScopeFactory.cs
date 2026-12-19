@@ -114,6 +114,9 @@ namespace MainCore.Services
                     var trainTroopTaskHandler = scope.GetHandler<TrainTroopTask.Task>();
                     return await trainTroopTaskHandler.HandleAsync(trainTroopTask, cancellationToken);
 
+                case SmithyUpgradeTask.Task smithyTask:
+                    return await scope.GetHandler<SmithyUpgradeTask.Task>().HandleAsync(smithyTask, cancellationToken);
+
                 case UpdateBuildingTask.Task updateBuildingTask:
                     var updateBuildingTaskHandler = scope.GetHandler<UpdateBuildingTask.Task>();
                     return await updateBuildingTaskHandler.HandleAsync(updateBuildingTask, cancellationToken);

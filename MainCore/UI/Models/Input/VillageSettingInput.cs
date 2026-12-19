@@ -46,6 +46,14 @@ namespace MainCore.UI.Models.Input
         public RangeInputViewModel WorkshopAmount { get; } = new();
 
         [Reactive]
+        private bool _smithyUpgradeEnable;
+
+        public TroopSelectorViewModel SmithyUpgradeTroop { get; } = new();
+
+        [Reactive]
+        private int _smithyUpgradeTargetLevel = 20;
+
+        [Reactive]
         private bool _autoNPCEnable;
 
         [Reactive]
@@ -130,6 +138,9 @@ namespace MainCore.UI.Models.Input
             WorkshopAmount.Set(
                 settings.GetValueOrDefault(VillageSettingEnums.WorkshopAmountMin),
                 settings.GetValueOrDefault(VillageSettingEnums.WorkshopAmountMax));
+            SmithyUpgradeEnable = settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeEnable) == 1;
+            SmithyUpgradeTroop.Set((TroopEnums)settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeTroop), null, tribe);
+            SmithyUpgradeTargetLevel = settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeTargetLevel, 20);
 
             AutoNPCEnable = settings.GetValueOrDefault(VillageSettingEnums.AutoNPCEnable) == 1;
             AutoNPCOverflow = settings.GetValueOrDefault(VillageSettingEnums.AutoNPCOverflow) == 1;
@@ -220,6 +231,9 @@ namespace MainCore.UI.Models.Input
                 { VillageSettingEnums.WorkshopTroop, workshopTroop },
                 { VillageSettingEnums.WorkshopAmountMin, workshopAmountMin },
                 { VillageSettingEnums.WorkshopAmountMax, workshopAmountMax },
+                { VillageSettingEnums.SmithyUpgradeEnable, SmithyUpgradeEnable ? 1 : 0 },
+                { VillageSettingEnums.SmithyUpgradeTroop, (int)SmithyUpgradeTroop.Get() },
+                { VillageSettingEnums.SmithyUpgradeTargetLevel, SmithyUpgradeTargetLevel },
                 { VillageSettingEnums.AutoNPCEnable, autoNPCEnable },
                 { VillageSettingEnums.AutoNPCOverflow, autoNPCOverflow },
                 { VillageSettingEnums.AutoNPCGranaryPercent, autoNPCGranaryPercent },
@@ -254,6 +268,7 @@ namespace MainCore.UI.Models.Input
                     GreatBarrackTroop.ChangeTribe(BuildingEnums.GreatBarracks, tribe);
                     GreatStableTroop.ChangeTribe(BuildingEnums.GreatStable, tribe);
                     WorkshopTroop.ChangeTribe(BuildingEnums.Workshop, tribe);
+                    SmithyUpgradeTroop.ChangeTribe(null, tribe);
                     EvasionTrainTroop.ChangeTribe(null, tribe);
                 });
         }

@@ -8,6 +8,12 @@ namespace MainCore.UI.Models.Validators
     {
         public VillageSettingInputValidator()
         {
+            RuleFor(x => x.SmithyUpgradeTargetLevel).InclusiveBetween(1, 20)
+                .When(x => x.SmithyUpgradeEnable);
+            RuleFor(x => x.SmithyUpgradeTroop)
+                .Must(x => x.Get() != TroopEnums.None)
+                .WithMessage("Select a troop for Smithy upgrades.")
+                .When(x => x.SmithyUpgradeEnable);
             RuleFor(x => x.EvasionLeadSeconds).InclusiveBetween(1, 3600);
             RuleFor(x => x.EvasionX).InclusiveBetween(-400, 400).When(x => x.EvasionTroopEnable);
             RuleFor(x => x.EvasionY).InclusiveBetween(-400, 400).When(x => x.EvasionTroopEnable);
