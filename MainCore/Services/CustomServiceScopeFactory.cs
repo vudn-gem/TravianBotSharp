@@ -117,6 +117,9 @@ namespace MainCore.Services
                 case SmithyUpgradeTask.Task smithyTask:
                     return await scope.GetHandler<SmithyUpgradeTask.Task>().HandleAsync(smithyTask, cancellationToken);
 
+                case CelebrationTask.Task celebrationTask:
+                    return await scope.GetHandler<CelebrationTask.Task>().HandleAsync(celebrationTask, cancellationToken);
+
                 case UpdateBuildingTask.Task updateBuildingTask:
                     var updateBuildingTaskHandler = scope.GetHandler<UpdateBuildingTask.Task>();
                     return await updateBuildingTaskHandler.HandleAsync(updateBuildingTask, cancellationToken);

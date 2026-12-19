@@ -99,6 +99,17 @@
                 </Border>
                 <Border Style="{DynamicResource Box}">
                     <StackPanel>
+                        <TextBlock Text="Town Hall celebrations" FontWeight="Bold" />
+                        <CheckBox x:Name="CelebrationEnable" Content="Enable automatic celebrations" />
+                        <StackPanel IsEnabled="{Binding IsChecked, ElementName=CelebrationEnable}">
+                            <CheckBox x:Name="CelebrationGreat" Content="Use great celebration (requires Town Hall level 10+)" />
+                            <CheckBox x:Name="CelebrationQueueTwoGreat" Content="Queue celebration" />
+                            <CheckBox x:Name="CelebrationUseHeroResources" Content="Use Hero inventory resources when needed" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{DynamicResource Box}">
+                    <StackPanel>
                         <TextBlock Text="Smithy troop upgrades" FontWeight="Bold" />
                         <TextBlock Text="Uses the Hero resources and special upgrade options from Upgrade settings." TextWrapping="Wrap" />
                         <CheckBox x:Name="SmithyUpgradeEnable" Content="Enable automatic Smithy upgrades" />

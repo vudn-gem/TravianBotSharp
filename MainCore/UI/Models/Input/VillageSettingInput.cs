@@ -54,6 +54,18 @@ namespace MainCore.UI.Models.Input
         private int _smithyUpgradeTargetLevel = 20;
 
         [Reactive]
+        private bool _celebrationEnable;
+
+        [Reactive]
+        private bool _celebrationGreat;
+
+        [Reactive]
+        private bool _celebrationUseHeroResources;
+
+        [Reactive]
+        private bool _celebrationQueueTwoGreat;
+
+        [Reactive]
         private bool _autoNPCEnable;
 
         [Reactive]
@@ -141,6 +153,10 @@ namespace MainCore.UI.Models.Input
             SmithyUpgradeEnable = settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeEnable) == 1;
             SmithyUpgradeTroop.Set((TroopEnums)settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeTroop), null, tribe);
             SmithyUpgradeTargetLevel = settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeTargetLevel, 20);
+            CelebrationEnable = settings.GetValueOrDefault(VillageSettingEnums.CelebrationEnable) == 1;
+            CelebrationGreat = settings.GetValueOrDefault(VillageSettingEnums.CelebrationGreat) == 1;
+            CelebrationUseHeroResources = settings.GetValueOrDefault(VillageSettingEnums.CelebrationUseHeroResources) == 1;
+            CelebrationQueueTwoGreat = settings.GetValueOrDefault(VillageSettingEnums.CelebrationQueueTwoGreat) == 1;
 
             AutoNPCEnable = settings.GetValueOrDefault(VillageSettingEnums.AutoNPCEnable) == 1;
             AutoNPCOverflow = settings.GetValueOrDefault(VillageSettingEnums.AutoNPCOverflow) == 1;
@@ -234,6 +250,10 @@ namespace MainCore.UI.Models.Input
                 { VillageSettingEnums.SmithyUpgradeEnable, SmithyUpgradeEnable ? 1 : 0 },
                 { VillageSettingEnums.SmithyUpgradeTroop, (int)SmithyUpgradeTroop.Get() },
                 { VillageSettingEnums.SmithyUpgradeTargetLevel, SmithyUpgradeTargetLevel },
+                { VillageSettingEnums.CelebrationEnable, CelebrationEnable ? 1 : 0 },
+                { VillageSettingEnums.CelebrationGreat, CelebrationGreat ? 1 : 0 },
+                { VillageSettingEnums.CelebrationUseHeroResources, CelebrationUseHeroResources ? 1 : 0 },
+                { VillageSettingEnums.CelebrationQueueTwoGreat, CelebrationQueueTwoGreat ? 1 : 0 },
                 { VillageSettingEnums.AutoNPCEnable, autoNPCEnable },
                 { VillageSettingEnums.AutoNPCOverflow, autoNPCOverflow },
                 { VillageSettingEnums.AutoNPCGranaryPercent, autoNPCGranaryPercent },

@@ -80,6 +80,9 @@ namespace MainCore.Services
                 var smithyTask = new SmithyUpgradeTask.Task(accountId, village);
                 if (smithyTask.CanStart(context) && !taskManager.IsExist<SmithyUpgradeTask.Task>(accountId, village))
                     taskManager.Add(smithyTask);
+                var celebrationTask = new CelebrationTask.Task(accountId, village);
+                if (celebrationTask.CanStart(context) && !taskManager.IsExist<CelebrationTask.Task>(accountId, village))
+                    taskManager.Add(celebrationTask);
             }
             var hasBuildJobVillages = context.Villages
                 .Where(x => x.AccountId == accountId.Value)

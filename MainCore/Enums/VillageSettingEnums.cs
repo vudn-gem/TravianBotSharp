@@ -76,5 +76,9 @@
         SmithyUpgradeEnable,
         SmithyUpgradeTroop,
         SmithyUpgradeTargetLevel,
+        CelebrationEnable,
+        CelebrationGreat,
+        CelebrationUseHeroResources,
+        CelebrationQueueTwoGreat,
     }
 }

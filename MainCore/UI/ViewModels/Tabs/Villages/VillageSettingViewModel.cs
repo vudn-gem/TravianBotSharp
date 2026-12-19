@@ -162,6 +162,16 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
             settings.TryAdd(VillageSettingEnums.SmithyUpgradeEnable, 0);
             settings.TryAdd(VillageSettingEnums.SmithyUpgradeTroop, 0);
             settings.TryAdd(VillageSettingEnums.SmithyUpgradeTargetLevel, 20);
+            settings.TryAdd(VillageSettingEnums.CelebrationEnable, 0);
+            settings.TryAdd(VillageSettingEnums.CelebrationGreat, 0);
+            settings.TryAdd(VillageSettingEnums.CelebrationUseHeroResources, 0);
+            settings.TryAdd(VillageSettingEnums.CelebrationQueueTwoGreat, 0);
+            if (new[] { VillageSettingEnums.CelebrationEnable, VillageSettingEnums.CelebrationGreat,
+                    VillageSettingEnums.CelebrationUseHeroResources, VillageSettingEnums.CelebrationQueueTwoGreat }.Any(key => settings[key] is not (0 or 1)))
+            {
+                await _dialogService.SendMessage("Error", "Invalid celebration settings.");
+                return;
+            }
             using var context = _contextFactory.CreateDbContext();
             // Tribe is local to the village and is never imported.
             var localTribe = context.ByName(VillageId, VillageSettingEnums.Tribe);

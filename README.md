@@ -26,6 +26,7 @@
 - Auto NPC
 - Auto train troop
 - Auto upgrade one troop type in the Smithy to a chosen level
+- Per-village automatic Town Hall celebrations
 - Telegram notifications when the unread report badge increases after starting farm lists
 - Telegram alerts for incoming attack/raid after tasks, with a 10-minute fallback
 - Telegram alerts when an account pauses automatically due to an error
@@ -54,6 +55,28 @@ configured minimum; zero allows any duration. It falls back to the normal button
 when the accelerated button or duration is unavailable. It never uses Gold.
 If a click fails or the result is uncertain, the account pauses: check the game
 before resuming.
+
+## Town Hall celebrations
+
+Enable **Town Hall celebrations** in village settings and choose small or
+great celebrations. Small celebrations require a Town Hall; great celebrations
+require level 10 or higher. Missing or under-level Town Halls are skipped.
+By default the bot waits for any ongoing celebration to finish before starting
+another. With **Queue celebration** enabled, it fills
+up to two celebration slots using the selected type, then schedules the next
+check for the last completion. Town Hall determines whether another slot is available; without Plus,
+the bot waits for the ongoing celebration instead.
+Changing the selection does not reset the existing scheduled time; the new
+selection is used on the next run. After an account restart, the bot reads the
+countdown from the Town Hall again.
+
+The separate Hero inventory option permits transferring missing resources when
+inventory and storage capacity cover the cost. Otherwise the bot waits for the
+displayed resource-ready time, or checks again in five minutes if unavailable.
+When filling a second slot, it checks no later than the current celebration's
+completion.
+It never uses Gold. If starting a celebration cannot be confirmed, the account
+pauses; check the game before resuming.
 
 ## Evasion preparation
 

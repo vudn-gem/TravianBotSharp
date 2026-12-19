@@ -49,6 +49,10 @@ namespace WPFUI.Views.Tabs.Villages
                 this.Bind(ViewModel, vm => vm.VillageSettingInput.SmithyUpgradeEnable, v => v.SmithyUpgradeEnable.IsChecked).DisposeWith(d);
                 this.OneWayBind(ViewModel, vm => vm.VillageSettingInput.SmithyUpgradeTroop, v => v.SmithyUpgradeTroop.ViewModel).DisposeWith(d);
                 this.Bind(ViewModel, vm => vm.VillageSettingInput.SmithyUpgradeTargetLevel, v => v.SmithyUpgradeTargetLevel.Text).DisposeWith(d);
+                this.Bind(ViewModel, vm => vm.VillageSettingInput.CelebrationEnable, v => v.CelebrationEnable.IsChecked).DisposeWith(d);
+                this.Bind(ViewModel, vm => vm.VillageSettingInput.CelebrationGreat, v => v.CelebrationGreat.IsChecked).DisposeWith(d);
+                this.Bind(ViewModel, vm => vm.VillageSettingInput.CelebrationQueueTwoGreat, v => v.CelebrationQueueTwoGreat.IsChecked).DisposeWith(d);
+                this.Bind(ViewModel, vm => vm.VillageSettingInput.CelebrationUseHeroResources, v => v.CelebrationUseHeroResources.IsChecked).DisposeWith(d);
 
                 this.Bind(ViewModel, vm => vm.VillageSettingInput.AutoNPCEnable, v => v.AutoNPCEnable.IsChecked).DisposeWith(d);
                 this.Bind(ViewModel, vm => vm.VillageSettingInput.AutoNPCOverflow, v => v.AutoNPCOverflow.IsChecked).DisposeWith(d);

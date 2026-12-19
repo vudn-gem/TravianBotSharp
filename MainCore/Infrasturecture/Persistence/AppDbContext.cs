@@ -330,6 +330,10 @@ namespace MainCore.Infrasturecture.Persistence
             {VillageSettingEnums.SmithyUpgradeEnable, 0 },
             {VillageSettingEnums.SmithyUpgradeTroop, 0 },
             {VillageSettingEnums.SmithyUpgradeTargetLevel, 20 },
+            {VillageSettingEnums.CelebrationEnable, 0 },
+            {VillageSettingEnums.CelebrationGreat, 0 },
+            {VillageSettingEnums.CelebrationUseHeroResources, 0 },
+            {VillageSettingEnums.CelebrationQueueTwoGreat, 0 },
         }.ToImmutableDictionary();
 
         public void FillVillageSettings()
