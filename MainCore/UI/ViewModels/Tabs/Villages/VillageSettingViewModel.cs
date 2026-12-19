@@ -162,6 +162,7 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
             settings.TryAdd(VillageSettingEnums.SmithyUpgradeEnable, 0);
             settings.TryAdd(VillageSettingEnums.SmithyUpgradeTroop, 0);
             settings.TryAdd(VillageSettingEnums.SmithyUpgradeTargetLevel, 20);
+            settings.TryAdd(VillageSettingEnums.SmithyUseHeroResources, 0);
             settings.TryAdd(VillageSettingEnums.CelebrationEnable, 0);
             settings.TryAdd(VillageSettingEnums.CelebrationGreat, 0);
             settings.TryAdd(VillageSettingEnums.CelebrationUseHeroResources, 0);
@@ -180,7 +181,8 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
             var smithyTroop = (TroopEnums)settings[VillageSettingEnums.SmithyUpgradeTroop];
             var smithyTarget = settings[VillageSettingEnums.SmithyUpgradeTargetLevel];
             var tribe = (TribeEnums)localTribe;
-            if (smithyEnabled is not (0 or 1) || smithyEnabled == 1 &&
+            if (settings[VillageSettingEnums.SmithyUseHeroResources] is not (0 or 1) ||
+                smithyEnabled is not (0 or 1) || smithyEnabled == 1 &&
                 (smithyTarget is < 1 or > 20 ||
                  !tribe.GetInfantryTroops().Concat(tribe.GetCavalryTroops()).Concat(tribe.GetSiegeTroops()).Contains(smithyTroop)))
             {

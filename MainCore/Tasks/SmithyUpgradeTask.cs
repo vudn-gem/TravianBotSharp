@@ -39,7 +39,7 @@ namespace MainCore.Tasks
                 (TribeEnums)context.ByName(villageId, VillageSettingEnums.Tribe),
                 context.BooleanByName(villageId, VillageSettingEnums.UseSpecialUpgrade),
                 minimum,
-                context.BooleanByName(villageId, VillageSettingEnums.UseHeroResourceForBuilding));
+                context.BooleanByName(villageId, VillageSettingEnums.SmithyUseHeroResources));
         }
 
         private async ValueTask<Result> HandleAsync(Task task, CancellationToken cancellationToken)

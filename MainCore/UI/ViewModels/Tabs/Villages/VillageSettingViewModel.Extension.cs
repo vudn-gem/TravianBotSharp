@@ -17,7 +17,7 @@ namespace MainCore.UI.ViewModels.Tabs.Villages
 
             if (settings.Keys.Any(key => key is VillageSettingEnums.SmithyUpgradeEnable or
                 VillageSettingEnums.SmithyUpgradeTroop or VillageSettingEnums.SmithyUpgradeTargetLevel or
-                VillageSettingEnums.UseHeroResourceForBuilding))
+                VillageSettingEnums.SmithyUseHeroResources))
             {
                 var task = new SmithyUpgradeTask.Task(accountId, villageId);
                 if (task.CanStart(context))

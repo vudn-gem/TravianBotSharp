@@ -99,12 +99,15 @@ namespace MainCore.Test
         }
 
         [Theory]
-        [InlineData("off")]
-        [InlineData("success")]
-        [InlineData("insufficient")]
-        [InlineData("changed")]
-        [InlineData("unrelated")]
-        public async Task UsesHeroOnlyWhenEnabledAndSchedulesResourceWait(string scenario)
+        [InlineData("off", false)]
+        [InlineData("off", true)]
+        [InlineData("success", false)]
+        [InlineData("success", true)]
+        [InlineData("insufficient", false)]
+        [InlineData("changed", false)]
+        [InlineData("building-changed", false)]
+        [InlineData("unrelated", true)]
+        public async Task UsesHeroOnlyWhenEnabledAndSchedulesResourceWait(string scenario, bool buildingHeroEnabled)
         {
             await using var connection = new SqliteConnection("Data Source=:memory:");
             await connection.OpenAsync(TestContext.Current.CancellationToken);
@@ -121,7 +124,8 @@ namespace MainCore.Test
                 [VillageSettingEnums.SmithyUpgradeEnable] = 1,
                 [VillageSettingEnums.SmithyUpgradeTroop] = (int)TroopEnums.Mercenary,
                 [VillageSettingEnums.SmithyUpgradeTargetLevel] = 5,
-                [VillageSettingEnums.UseHeroResourceForBuilding] = scenario == "off" ? 0 : 1,
+                [VillageSettingEnums.SmithyUseHeroResources] = scenario == "off" ? 0 : 1,
+                [VillageSettingEnums.UseHeroResourceForBuilding] = buildingHeroEnabled ? 1 : 0,
             });
             database.SaveChanges();
             var factory = Substitute.For<IDbContextFactory<AppDbContext>>();
@@ -148,7 +152,12 @@ namespace MainCore.Test
                 if (scenario == "insufficient") return Result.Fail(new SmithyHeroResourcesUnavailable());
                 if (scenario == "changed")
                 {
-                    database.SaveVillageSetting(new(1), new() { [VillageSettingEnums.UseHeroResourceForBuilding] = 0 });
+                    database.SaveVillageSetting(new(1), new() { [VillageSettingEnums.SmithyUseHeroResources] = 0 });
+                    database.SaveChanges();
+                }
+                if (scenario == "building-changed")
+                {
+                    database.SaveVillageSetting(new(1), new() { [VillageSettingEnums.UseHeroResourceForBuilding] = 1 });
                     database.SaveChanges();
                 }
                 await page.EvaluateAsync("""
@@ -168,7 +177,7 @@ namespace MainCore.Test
                 await hero.DidNotReceive().HandleAsync(Arg.Any<UseSmithyHeroResourceCommand.Command>(), Arg.Any<CancellationToken>());
             else
                 await hero.Received(1).HandleAsync(Arg.Any<UseSmithyHeroResourceCommand.Command>(), Arg.Any<CancellationToken>());
-            if (scenario == "success")
+            if (scenario is "success" or "building-changed")
                 await browser.Received(1).Click(Arg.Any<ILocator>(), Arg.Any<string>());
             else
                 await browser.DidNotReceive().Click(Arg.Any<ILocator>(), Arg.Any<string>());

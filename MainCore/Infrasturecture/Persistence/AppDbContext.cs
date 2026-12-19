@@ -334,6 +334,7 @@ namespace MainCore.Infrasturecture.Persistence
             {VillageSettingEnums.CelebrationGreat, 0 },
             {VillageSettingEnums.CelebrationUseHeroResources, 0 },
             {VillageSettingEnums.CelebrationQueueTwoGreat, 0 },
+            {VillageSettingEnums.SmithyUseHeroResources, 0 },
         }.ToImmutableDictionary();
 
         public void FillVillageSettings()

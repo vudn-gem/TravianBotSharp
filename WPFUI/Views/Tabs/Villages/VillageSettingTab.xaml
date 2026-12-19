@@ -111,10 +111,11 @@
                 <Border Style="{DynamicResource Box}">
                     <StackPanel>
                         <TextBlock Text="Smithy troop upgrades" FontWeight="Bold" />
-                        <TextBlock Text="Uses the Hero resources and special upgrade options from Upgrade settings." TextWrapping="Wrap" />
+                        <TextBlock Text="Uses the special upgrade option from Upgrade settings." TextWrapping="Wrap" />
                         <CheckBox x:Name="SmithyUpgradeEnable" Content="Enable automatic Smithy upgrades" />
                         <StackPanel IsEnabled="{Binding IsChecked, ElementName=SmithyUpgradeEnable}">
                             <uc:TroopSelectorUc x:Name="SmithyUpgradeTroop" Text="Troop" />
+                            <CheckBox x:Name="SmithyUseHeroResources" Content="Use Hero inventory resources when needed" />
                             <StackPanel Orientation="Horizontal">
                                 <Label Content="Target level (1–20):" />
                                 <TextBox x:Name="SmithyUpgradeTargetLevel" MinWidth="55" />

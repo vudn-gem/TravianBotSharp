@@ -54,6 +54,9 @@ namespace MainCore.UI.Models.Input
         private int _smithyUpgradeTargetLevel = 20;
 
         [Reactive]
+        private bool _smithyUseHeroResources;
+
+        [Reactive]
         private bool _celebrationEnable;
 
         [Reactive]
@@ -153,6 +156,7 @@ namespace MainCore.UI.Models.Input
             SmithyUpgradeEnable = settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeEnable) == 1;
             SmithyUpgradeTroop.Set((TroopEnums)settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeTroop), null, tribe);
             SmithyUpgradeTargetLevel = settings.GetValueOrDefault(VillageSettingEnums.SmithyUpgradeTargetLevel, 20);
+            SmithyUseHeroResources = settings.GetValueOrDefault(VillageSettingEnums.SmithyUseHeroResources) == 1;
             CelebrationEnable = settings.GetValueOrDefault(VillageSettingEnums.CelebrationEnable) == 1;
             CelebrationGreat = settings.GetValueOrDefault(VillageSettingEnums.CelebrationGreat) == 1;
             CelebrationUseHeroResources = settings.GetValueOrDefault(VillageSettingEnums.CelebrationUseHeroResources) == 1;
@@ -250,6 +254,7 @@ namespace MainCore.UI.Models.Input
                 { VillageSettingEnums.SmithyUpgradeEnable, SmithyUpgradeEnable ? 1 : 0 },
                 { VillageSettingEnums.SmithyUpgradeTroop, (int)SmithyUpgradeTroop.Get() },
                 { VillageSettingEnums.SmithyUpgradeTargetLevel, SmithyUpgradeTargetLevel },
+                { VillageSettingEnums.SmithyUseHeroResources, SmithyUseHeroResources ? 1 : 0 },
                 { VillageSettingEnums.CelebrationEnable, CelebrationEnable ? 1 : 0 },
                 { VillageSettingEnums.CelebrationGreat, CelebrationGreat ? 1 : 0 },
                 { VillageSettingEnums.CelebrationUseHeroResources, CelebrationUseHeroResources ? 1 : 0 },

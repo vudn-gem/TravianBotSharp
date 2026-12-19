@@ -15,10 +15,13 @@ namespace MainCore.Test
             var settings = AppDbContext.VillageDefaultSettings.ToDictionary();
             settings[VillageSettingEnums.SmithyUpgradeEnable].ShouldBe(0);
             settings[VillageSettingEnums.SmithyUpgradeTargetLevel].ShouldBe(20);
+            settings[VillageSettingEnums.SmithyUseHeroResources].ShouldBe(0);
             settings[VillageSettingEnums.Tribe] = (int)TribeEnums.Huns;
             settings[VillageSettingEnums.SmithyUpgradeEnable] = 1;
             settings[VillageSettingEnums.SmithyUpgradeTroop] = (int)TroopEnums.HunCatapult;
             settings[VillageSettingEnums.SmithyUpgradeTargetLevel] = 12;
+            settings[VillageSettingEnums.SmithyUseHeroResources] = 1;
+            settings[VillageSettingEnums.UseHeroResourceForBuilding] = 0;
 
             var input = new VillageSettingInput();
             input.Set(settings);
@@ -28,7 +31,23 @@ namespace MainCore.Test
             saved[VillageSettingEnums.SmithyUpgradeEnable].ShouldBe(1);
             saved[VillageSettingEnums.SmithyUpgradeTroop].ShouldBe((int)TroopEnums.HunCatapult);
             saved[VillageSettingEnums.SmithyUpgradeTargetLevel].ShouldBe(12);
+            saved[VillageSettingEnums.SmithyUseHeroResources].ShouldBe(1);
+            saved[VillageSettingEnums.UseHeroResourceForBuilding].ShouldBe(0);
             new VillageSettingInputValidator().Validate(input).IsValid.ShouldBeTrue();
+        }
+
+        [Fact]
+        public void LegacySettingsDoNotEnableSmithyHeroResources()
+        {
+            RxAppBuilder.CreateReactiveUIBuilder().WithCoreServices().BuildApp();
+            var settings = AppDbContext.VillageDefaultSettings.ToDictionary();
+            settings.Remove(VillageSettingEnums.SmithyUseHeroResources);
+            settings[VillageSettingEnums.UseHeroResourceForBuilding] = 1;
+            var input = new VillageSettingInput();
+            input.Set(settings);
+            var saved = input.Get();
+            saved[VillageSettingEnums.SmithyUseHeroResources].ShouldBe(0);
+            saved[VillageSettingEnums.UseHeroResourceForBuilding].ShouldBe(1);
         }
 
         [Theory]

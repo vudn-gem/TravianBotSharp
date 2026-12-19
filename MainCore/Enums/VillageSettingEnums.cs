@@ -80,5 +80,6 @@
         CelebrationGreat,
         CelebrationUseHeroResources,
         CelebrationQueueTwoGreat,
+        SmithyUseHeroResources,
     }
 }

@@ -44,10 +44,11 @@ waits while any Smithy research is in
 progress, and stops when the selected troop reaches the target. It checks again
 every five minutes when research is running or an upgrade is unavailable.
 When resources are insufficient, it waits until the displayed ready time when
-available, otherwise it checks again after five minutes. **Use hero resources
-when lack of resources** also applies to the selected
-Smithy troop: the bot transfers only the missing amounts when Hero inventory
-and village capacity can cover the upgrade. Unavailable or
+available, otherwise it checks again after five minutes. Enable **Use Hero
+inventory resources when needed** in Smithy troop upgrades to transfer only
+the missing amounts when Hero inventory and village capacity can cover the
+upgrade. This setting is independent of the building upgrade setting and
+defaults to off for existing villages. Unavailable or
 unrecognized troops and missing buildings are reported in the logs. When
 **Use special upgrade method** is enabled in Upgrade settings, the bot can use
 the video-accelerated Smithy button if the normal duration exceeds the same
