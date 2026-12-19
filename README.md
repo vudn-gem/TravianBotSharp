@@ -36,6 +36,14 @@
 
 Currently, TBS only runs on Windows.
 
+## Farm list during sleep
+
+In **Account settings / Activity settings**, enable **Keep farm list task
+during sleep** to retain the existing Start farm list task and its scheduled
+time while the account sleeps. The task can run after wake-up when the scheduler
+is available. The option is off by default; when off, sleep removes the task as
+before. It does not create a farm list task or prevent manual removal.
+
 ## Smithy troop upgrades
 
 In **Villages / Settings / Smithy troop upgrades**, enable the feature, select

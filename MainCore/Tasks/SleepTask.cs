@@ -80,7 +80,11 @@ namespace MainCore.Tasks
             Task task,
             CancellationToken cancellationToken)
         {
-            taskManager.Remove<StartFarmListTask.Task>(task.AccountId);
+            using (var context = contextFactory.CreateDbContext())
+            {
+                if (!context.BooleanByName(task.AccountId, AccountSettingEnums.KeepFarmListDuringSleep))
+                    taskManager.Remove<StartFarmListTask.Task>(task.AccountId);
+            }
             await browser.Shutdown();
             if (cancellationToken.IsCancellationRequested) return Cancel.Error;
             var sleepDuration = task.GetSleepDuration(GetSleepDuration(task.AccountId));

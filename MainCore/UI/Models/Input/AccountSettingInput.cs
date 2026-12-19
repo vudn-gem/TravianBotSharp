@@ -21,6 +21,7 @@ namespace MainCore.UI.Models.Input
             EnableIncomingTroopsNotifications = settings.GetValueOrDefault(AccountSettingEnums.EnableIncomingTroopsNotifications) == 1;
             EnableBotStopNotifications = settings.GetValueOrDefault(AccountSettingEnums.EnableBotStopNotifications) == 1;
             EnableSleepNotifications = settings.GetValueOrDefault(AccountSettingEnums.EnableSleepNotifications) == 1;
+            KeepFarmListDuringSleep = settings.GetValueOrDefault(AccountSettingEnums.KeepFarmListDuringSleep) == 1;
             EnableAutoDeactivateLostReportTargets = settings.GetValueOrDefault(AccountSettingEnums.EnableAutoDeactivateLostReportTargets) == 1;
             EnableScheduledMonitoring = settings.GetValueOrDefault(AccountSettingEnums.EnableScheduledMonitoring) == 1;
             ScheduledMonitoringInterval.Set(
@@ -80,6 +81,7 @@ namespace MainCore.UI.Models.Input
                 { AccountSettingEnums.EnableIncomingTroopsNotifications, EnableIncomingTroopsNotifications ? 1 : 0 },
                 { AccountSettingEnums.EnableBotStopNotifications, EnableBotStopNotifications ? 1 : 0 },
                 { AccountSettingEnums.EnableSleepNotifications, EnableSleepNotifications ? 1 : 0 },
+                { AccountSettingEnums.KeepFarmListDuringSleep, KeepFarmListDuringSleep ? 1 : 0 },
                 { AccountSettingEnums.EnableAutoDeactivateLostReportTargets, EnableAutoDeactivateLostReportTargets ? 1 : 0 },
                 { AccountSettingEnums.EnableScheduledMonitoring, EnableScheduledMonitoring ? 1 : 0 },
                 { AccountSettingEnums.ScheduledMonitoringIntervalMinMinutes, monitoringMin },
@@ -127,6 +129,9 @@ namespace MainCore.UI.Models.Input
 
         [Reactive]
         private bool _enableSleepNotifications;
+
+        [Reactive]
+        private bool _keepFarmListDuringSleep;
 
         [Reactive]
         private bool _enableAutoDeactivateLostReportTargets;

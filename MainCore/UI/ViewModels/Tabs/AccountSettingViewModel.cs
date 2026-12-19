@@ -96,6 +96,12 @@ namespace MainCore.UI.ViewModels.Tabs
             ScheduledMonitoringSettings.ConvertLegacyIntervals(settings);
             settings.Remove(AccountSettingEnums.UpgradeTaskDelayMin);
             settings.Remove(AccountSettingEnums.UpgradeTaskDelayMax);
+            settings.TryAdd(AccountSettingEnums.KeepFarmListDuringSleep, 0);
+            if (settings[AccountSettingEnums.KeepFarmListDuringSleep] is not (0 or 1))
+            {
+                await _dialogService.SendMessage("Error", "Invalid farm list sleep setting.");
+                return;
+            }
             await Signal.Start(() => AccountSettingInput.Set(settings), RxSchedulers.MainThreadScheduler);
 
             var result = await _accountsettingInputValidator.ValidateAsync(AccountSettingInput);

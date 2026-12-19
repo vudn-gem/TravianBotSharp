@@ -71,6 +71,7 @@
                             x:Name="SleepTime"
                             Text="Sleep time"
                             Unit="minutes" />
+                        <CheckBox x:Name="KeepFarmListDuringSleep" Content="Keep farm list task during sleep" />
                     </StackPanel>
                 </Border>
                 <Border Style="{DynamicResource Box}">
