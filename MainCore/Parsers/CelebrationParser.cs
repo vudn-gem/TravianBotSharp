@@ -47,7 +47,7 @@ namespace MainCore.Parsers
                 if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) || seconds < 0)
                     return Result.Fail("Celebration countdown is invalid.");
                 var remaining = TimeSpan.FromSeconds(seconds + 1L);
-                if (ongoing is null || remaining > ongoing) ongoing = remaining;
+                if (ongoing is null || remaining < ongoing.Value) ongoing = remaining;
             }
             var error = row.Locator(".errorMessage");
             var reasons = await error.AllInnerTextsAsync();

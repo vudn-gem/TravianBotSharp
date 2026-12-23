@@ -43,15 +43,37 @@ namespace MainCore.Test.Parsers
             await page.SetContentAsync($"""
                 <div id="build" class="gid13">
                   <div class="researches">{Research("18", error: "Research is already being conducted.")}</div>
-                  <table class="under_progress"><tbody><tr><td>Upgrade</td></tr></tbody></table>
+                  <table class="under_progress"><tbody>
+                    <tr><td class="desc"><img class="unit u61"></td><td class="dur"><span class="timer" value="600"></span></td></tr>
+                    <tr><td class="desc"><img class="unit u63"></td><td class="dur"><span class="timer" value="1200"></span></td></tr>
+                  </tbody></table>
                 </div>
                 """);
             var result = await SmithyUpgradeParser.Read(page, TroopEnums.Mercenary);
             result.IsSuccess.ShouldBeTrue();
             result.Value.Level.ShouldBe(18);
             result.Value.ResearchInProgress.ShouldBeTrue();
+            result.Value.ResearchWait.ShouldBe(TimeSpan.FromSeconds(601));
             result.Value.BlockedReason.ShouldBe("Research is already being conducted.");
             (await result.Value.UpgradeButton.CountAsync()).ShouldBe(0);
+        }
+
+        [Fact]
+        public async Task LeavesResearchWaitUnsetWhenCountdownIsMissingOrInvalid()
+        {
+            await using var context = await CreateContextAsync();
+            var page = await context.NewPageAsync();
+            foreach (var timer in new[] { "", "<span class='timer' value='invalid'></span>" })
+            {
+                await page.SetContentAsync($"""
+                    <div id="build" class="gid13"><div class="researches">{Research("3")}</div>
+                    <table class="under_progress"><tbody><tr><td class="dur">{timer}</td></tr></tbody></table></div>
+                    """);
+                var result = await SmithyUpgradeParser.Read(page, TroopEnums.Mercenary);
+                result.IsSuccess.ShouldBeTrue();
+                result.Value.ResearchInProgress.ShouldBeTrue();
+                result.Value.ResearchWait.ShouldBeNull();
+            }
         }
 
         [Fact]

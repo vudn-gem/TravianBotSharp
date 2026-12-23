@@ -48,9 +48,9 @@ before. It does not create a farm list task or prevent manual removal.
 
 In **Villages / Settings / Smithy troop upgrades**, enable the feature, select
 a troop from the village's tribe and set a target level from 1 to 20. The bot
-waits while any Smithy research is in
-progress, and stops when the selected troop reaches the target. It checks again
-every five minutes when research is running or an upgrade is unavailable.
+waits while any Smithy research is in progress, scheduling its next check for
+the next queued research completion, and stops when the selected troop reaches
+the target. It checks again every five minutes when an upgrade is unavailable.
 When resources are insufficient, it waits until the displayed ready time when
 available, otherwise it checks again after five minutes. Enable **Use Hero
 inventory resources when needed** in Smithy troop upgrades to transfer only
@@ -73,7 +73,7 @@ require level 10 or higher. Missing or under-level Town Halls are skipped.
 By default the bot waits for any ongoing celebration to finish before starting
 another. With **Queue celebration** enabled, it fills
 up to two celebration slots using the selected type, then schedules the next
-check for the last completion. Town Hall determines whether another slot is available; without Plus,
+check for the next completion in the queue. Town Hall determines whether another slot is available; without Plus,
 the bot waits for the ongoing celebration instead.
 Changing the selection does not reset the existing scheduled time; the new
 selection is used on the next run. After an account restart, the bot reads the
@@ -82,7 +82,7 @@ countdown from the Town Hall again.
 The separate Hero inventory option permits transferring missing resources when
 inventory and storage capacity cover the cost. Otherwise the bot waits for the
 displayed resource-ready time, or checks again in five minutes if unavailable.
-When filling a second slot, it checks no later than the current celebration's
+When filling a second slot, it checks no later than the next celebration's
 completion.
 It never uses Gold. If starting a celebration cannot be confirmed, the account
 pauses; check the game before resuming.

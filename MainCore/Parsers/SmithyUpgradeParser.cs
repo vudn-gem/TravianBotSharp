@@ -6,8 +6,8 @@ namespace MainCore.Parsers
     public static class SmithyUpgradeParser
     {
         public sealed record State(int Level, bool ResearchInProgress, ILocator UpgradeButton,
-            ILocator SpecialButton, TimeSpan? Duration, string? BlockedReason, ILocator FillUp,
-            ILocator Resources, ILocator ResourceTimer);
+            ILocator SpecialButton, TimeSpan? Duration, TimeSpan? ResearchWait, string? BlockedReason,
+            ILocator FillUp, ILocator Resources, ILocator ResourceTimer);
 
         public static async Task<Result<State>> Read(IPage page, TroopEnums troop)
         {
@@ -36,8 +36,33 @@ namespace MainCore.Parsers
                 : null;
             var errors = row.Locator(".errorMessage");
             var reason = await errors.CountAsync() > 0 ? await errors.First.InnerTextAsync() : null;
-            var inProgress = await page.Locator("#build.gid13 table.under_progress tbody tr").CountAsync() > 0;
-            return Result.Ok(new State(currentLevel, inProgress, buttons, special, duration, reason,
+            var queue = page.Locator("#build.gid13 table.under_progress tbody tr");
+            var queueCount = await queue.CountAsync();
+            TimeSpan? researchWait = null;
+            var validCountdowns = queueCount > 0;
+            for (var i = 0; i < queueCount; i++)
+            {
+                var timer = queue.Nth(i).Locator("td.dur .timer");
+                if (await timer.CountAsync() != 1)
+                {
+                    validCountdowns = false;
+                    break;
+                }
+
+                var value = await timer.GetAttributeAsync("data-value") ?? await timer.GetAttributeAsync("value");
+                if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) || seconds < 0)
+                {
+                    validCountdowns = false;
+                    break;
+                }
+
+                var remaining = TimeSpan.FromSeconds(seconds + 1L);
+                if (researchWait is null || remaining < researchWait.Value)
+                    researchWait = remaining;
+            }
+
+            if (!validCountdowns) researchWait = null;
+            return Result.Ok(new State(currentLevel, queueCount > 0, buttons, special, duration, researchWait, reason,
                 row.Locator(".resourceWrapper.charges .resource.transfer.fillUp"),
                 row.Locator(".resourceWrapper.charges .resource"),
                 row.Locator(".errorMessage .timer")));

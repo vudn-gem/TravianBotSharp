@@ -22,6 +22,7 @@ namespace MainCore.Test
         [InlineData("available", true, true)]
         [InlineData("target", false, false)]
         [InlineData("queue", false, true)]
+        [InlineData("queue-no-timer", false, false)]
         [InlineData("blocked", false, true)]
         [InlineData("wrong-action", false, true)]
         [InlineData("changed", false, true)]
@@ -57,7 +58,11 @@ namespace MainCore.Test
             var slot = scenario == "wrong-action" ? 2 : 1;
             var button = scenario == "blocked" ? "<button class='gold exchange'>Exchange</button>" :
                 $"""<button type="button" class="green contracting" onclick="window.location.href='/building?id=13&amp;action=research&amp;t=t{slot}&amp;checksum=test'">Improve</button>""";
-            var queue = scenario == "queue" ? "<table class='under_progress'><tbody><tr><td>Research</td></tr></tbody></table>" : "";
+            var queue = scenario is "queue" or "queue-no-timer"
+                ? scenario == "queue"
+                    ? "<table class='under_progress'><tbody><tr><td class='desc'><img class='unit u61'></td><td class='dur'><span class='timer' value='600'></span></td></tr></tbody></table>"
+                    : "<table class='under_progress'><tbody><tr><td class='desc'><img class='unit u61'></td><td class='dur'></td></tr></tbody></table>"
+                : "";
             await page.SetContentAsync($"""
                 <div id="build" class="gid13"><div class="researches"><div class="research">
                 <div class="title"><img class="unit u61"><span class="level">Level {level}</span></div>
@@ -65,8 +70,20 @@ namespace MainCore.Test
                 """);
             var browser = Substitute.For<IChromeBrowser>();
             browser.CurrentPage.Returns(page);
-            browser.Click(Arg.Any<ILocator>(), Arg.Any<string>()).Returns(
-                scenario == "click-failure" ? Retry.Error : Result.Ok());
+            browser.Click(Arg.Any<ILocator>(), Arg.Any<string>()).Returns(async _ =>
+            {
+                if (scenario == "available")
+                    await page.EvaluateAsync("""
+                        () => document.querySelector('#build').insertAdjacentHTML('beforeend',
+                        `<table class="under_progress"><tbody><tr><td class="desc"><img class="unit u61"></td><td class="dur"><span class="timer" value="900"></span></td></tr></tbody></table>`)
+                        """);
+                return scenario == "click-failure" ? Retry.Error : Result.Ok();
+            });
+            browser.Wait(Arg.Any<ILocator>(), Arg.Any<string>()).Returns(async call =>
+            {
+                await call.Arg<ILocator>().WaitForAsync(new() { Timeout = 1000 });
+                return Result.Ok();
+            });
             if (scenario == "click-exception")
                 browser.Click(Arg.Any<ILocator>(), Arg.Any<string>()).Returns(
                     Task.FromException<Result>(new PlaywrightException("Unknown outcome")));
@@ -87,7 +104,7 @@ namespace MainCore.Test
                     browser, Substitute.For<Serilog.ILogger>()));
 
             var result = await handler.HandleAsync(task, CancellationToken.None);
-            if (scenario is "click-failure" or "click-exception" or "invalid")
+            if (scenario is "click-failure" or "click-exception" or "invalid" or "queue-no-timer")
             {
                 result.HasError<Stop>().ShouldBeTrue();
                 result.HasError<Retry>().ShouldBeFalse();
@@ -96,6 +113,10 @@ namespace MainCore.Test
             if (clicked) await browser.Received(1).Click(Arg.Any<ILocator>(), Arg.Any<string>());
             else await browser.DidNotReceive().Click(Arg.Any<ILocator>(), Arg.Any<string>());
             (task.ExecuteAt > initialExecuteAt.AddMinutes(4)).ShouldBe(scheduled);
+            if (scenario == "queue")
+                (task.ExecuteAt - initialExecuteAt).TotalSeconds.ShouldBeInRange(599, 603);
+            if (scenario == "available")
+                (task.ExecuteAt - initialExecuteAt).TotalSeconds.ShouldBeInRange(899, 903);
         }
 
         [Theory]

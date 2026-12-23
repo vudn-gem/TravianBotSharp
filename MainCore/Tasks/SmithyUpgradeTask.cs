@@ -67,7 +67,11 @@ namespace MainCore.Tasks
                 return RetryLater(task, "Smithy settings changed during navigation.");
 
             if (state.Value.ResearchInProgress)
-                return RetryLater(task, "Smithy research is already in progress.");
+            {
+                if (state.Value.ResearchWait is not { } researchWait)
+                    return Stop.Error.WithError("Smithy research is in progress but its completion countdown is missing or invalid.");
+                return RetryLater(task, "Smithy research is already in progress.", researchWait);
+            }
 
             if (state.Value.Level >= settings.Target)
             {
@@ -75,6 +79,7 @@ namespace MainCore.Tasks
                     settings.Troop, state.Value.Level);
                 return Result.Ok();
             }
+            var levelBeforeUpgrade = state.Value.Level;
 
             var button = state.Value.UpgradeButton;
             if (await button.CountAsync() != 1 || !await button.IsEnabledAsync() ||
@@ -158,12 +163,6 @@ namespace MainCore.Tasks
                 try
                 {
                     result = await VideoFeature.Watch(browser, cancellationToken);
-                    if (result.IsSuccess)
-                    {
-                        var queued = browser.CurrentPage.Locator(
-                            $"#build.gid13 table.under_progress tbody tr:has(td.desc img.unit.u{(int)settings.Troop})");
-                        result = await browser.Wait(queued);
-                    }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -174,9 +173,23 @@ namespace MainCore.Tasks
                         string.Join("; ", result.Errors.Select(error => error.Message)));
             }
 
+            var queued = browser.CurrentPage.Locator(
+                $"#build.gid13 table.under_progress tbody tr:has(td.desc img.unit.u{(int)settings.Troop})");
+            result = await browser.Wait(queued);
+            if (result.IsFailed)
+                return Stop.Error.WithError("Smithy upgrade started but its completion could not be confirmed; check the game before resuming: " +
+                    string.Join("; ", result.Errors.Select(error => error.Message)));
+
+            state = await SmithyUpgradeParser.Read(browser.CurrentPage, settings.Troop);
+            if (state.IsFailed)
+                return Stop.Error.WithError("Smithy upgrade started but its completion countdown could not be read; check the game before resuming: " +
+                    string.Join("; ", state.Errors.Select(error => error.Message)));
+            if (!state.Value.ResearchInProgress || state.Value.ResearchWait is not { } completionWait)
+                return Stop.Error.WithError("Smithy upgrade started but its completion countdown could not be confirmed; check the game before resuming.");
+
             logger.Information("Started Smithy upgrade for {Troop} from level {Level}.",
-                settings.Troop, state.Value.Level);
-            task.ExecuteAt = DateTime.Now.AddMinutes(RetryMinutes);
+                settings.Troop, levelBeforeUpgrade);
+            task.ExecuteAt = DateTime.Now.Add(completionWait);
             return Result.Ok();
         }
 
