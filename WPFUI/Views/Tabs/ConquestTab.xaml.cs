@@ -51,6 +51,10 @@ namespace WPFUI.Views.Tabs
             {
                 this.OneWayBind(ViewModel, vm => vm.Villages.Items, view => view.OriginVillage.ItemsSource).DisposeWith(disposables);
                 this.OneWayBind(ViewModel, vm => vm.Conquests, view => view.ConquestTasks.ItemsSource).DisposeWith(disposables);
+                this.OneWayBind(ViewModel, vm => vm.ImportRows, view => view.ExcelImportRows.ItemsSource).DisposeWith(disposables);
+                this.OneWayBind(ViewModel, vm => vm.ImportSummary, view => view.ExcelImportSummary.Text).DisposeWith(disposables);
+                this.BindCommand(ViewModel, vm => vm.ImportExcelCommand, view => view.ImportExcelButton).DisposeWith(disposables);
+                this.BindCommand(ViewModel, vm => vm.ConfirmExcelImportCommand, view => view.ConfirmExcelImportButton).DisposeWith(disposables);
                 this.Bind(ViewModel, vm => vm.SelectedConquest, view => view.ConquestTasks.SelectedItem).DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.CancelConquestCommand, view => view.CancelConquestButton).DisposeWith(disposables);
                 this.BindCommand(ViewModel, vm => vm.CancelAllConquestsCommand, view => view.CancelAllConquestsButton).DisposeWith(disposables);

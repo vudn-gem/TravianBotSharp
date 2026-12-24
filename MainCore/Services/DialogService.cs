@@ -11,6 +11,7 @@ namespace MainCore.Services
         public Interaction<MessageBoxData, bool> ConfirmBox { get; }
         public Interaction<MessageBoxData, RxVoid> MessageBox { get; }
         public Interaction<RxVoid, string> FileOpenDialog { get; }
+        public Interaction<RxVoid, string> ExcelOpenDialog { get; }
         public Interaction<RxVoid, string> FileSaveDialog { get; }
 
         public DialogService()
@@ -18,6 +19,7 @@ namespace MainCore.Services
             ConfirmBox = new Interaction<MessageBoxData, bool>();
             MessageBox = new Interaction<MessageBoxData, RxVoid>();
             FileOpenDialog = new Interaction<RxVoid, string>();
+            ExcelOpenDialog = new Interaction<RxVoid, string>();
             FileSaveDialog = new Interaction<RxVoid, string>();
         }
 
@@ -36,6 +38,11 @@ namespace MainCore.Services
         public async Task<string> OpenFileDialog()
         {
             return await FileOpenDialog.Handle(RxVoid.Default);
+        }
+
+        public async Task<string> OpenExcelDialog()
+        {
+            return await ExcelOpenDialog.Handle(RxVoid.Default);
         }
 
         public async Task<string> SaveFileDialog()

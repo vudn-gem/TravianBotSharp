@@ -241,6 +241,19 @@ The Conquest page opens **Manage tasks** first and keeps **Plan attack** in a
 separate section. Choose **Add new task** to open a reset plan form with the
 currently selected village (or the first available village) and default timing
 and troop settings.
+Use **Open Excel** in Manage tasks to preview `.xls` or `.xlsx` workbooks in
+the `Plan.xlsx` layout. TBS reads all matching sheets and maps origin coordinates
+to villages of the selected account. It calculates send times from the arrival,
+speed, bonuses and network delay in the workbook, using the Tournament
+Square level stored in TBS. Differences from Excel are shown as warnings.
+The preparation time comes from the current Plan attack field. Dates and times
+are interpreted in the computer's local time; save the workbook in Excel after
+recalculating any formulas. Unsupported, invalid, expired and other-account
+rows are not scheduled. Review the troops, timing and catapult target for each
+row; legacy combined targets require an explicit choice per plan, applied to
+all its waves. **Schedule selected** asks for confirmation before queuing the
+valid selections; duplicate plans are skipped and reported. The workbook's
+account credentials and proxy fields are not imported.
 Set **Preparation time (seconds before send)** for each attack; the default is
 120 seconds. TBS calculates the send time from the planned arrival, travel time,
 and network delay, then schedules preparation that many seconds before send.

@@ -78,6 +78,16 @@ namespace WPFUI
                 context.SetOutput(result);
             });
 
+            dialogService.ExcelOpenDialog.RegisterHandler(context =>
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog
+                {
+                    InitialDirectory = AppContext.BaseDirectory,
+                    Filter = "Excel files (*.xls;*.xlsx)|*.xls;*.xlsx",
+                };
+                context.SetOutput(dialog.ShowDialog() == true ? dialog.FileName : "");
+            });
+
             dialogService.FileSaveDialog.RegisterHandler(context =>
             {
                 var result = SaveFileDialog();

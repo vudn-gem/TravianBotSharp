@@ -189,6 +189,39 @@
                     <TabItem x:Name="ManageTasksTab" Header="Manage tasks">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="8">
+                    <TextBlock Text="Import Excel plans" FontWeight="SemiBold" Margin="4,4,4,4" />
+                    <TextBlock TextWrapping="Wrap" Margin="4"
+                               Text="Preview plans for villages in the selected account. Choose a catapult target for each ambiguous plan; it applies to all waves." />
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="ImportExcelButton" Content="Open Excel" Margin="4" Padding="14,6" />
+                        <Button x:Name="ConfirmExcelImportButton" Content="Schedule selected" Margin="4" Padding="14,6" />
+                    </StackPanel>
+                    <TextBlock x:Name="ExcelImportSummary" TextWrapping="Wrap" Margin="4" />
+                    <DataGrid x:Name="ExcelImportRows" AutoGenerateColumns="False" CanUserAddRows="False"
+                              Height="200" HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridCheckBoxColumn Header="Import" Binding="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" />
+                            <DataGridTextColumn Header="Sheet / row" Binding="{Binding Source}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Origin" Binding="{Binding Origin}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Target" Binding="{Binding Target}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Waves" Binding="{Binding Waves}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Troops (per wave)" Binding="{Binding Troops}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Prepare" Binding="{Binding PrepareAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Send" Binding="{Binding SendAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Timing settings" Binding="{Binding TimingSettings}" IsReadOnly="True" />
+                            <DataGridTemplateColumn Header="Catapult target">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox ItemsSource="{Binding CatapultTargets}" DisplayMemberPath="Name"
+                                                  SelectedValuePath="Value" MinWidth="130"
+                                                  SelectedValue="{Binding CatapultTarget, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Warning" Binding="{Binding Warning}" IsReadOnly="True" />
+                        </DataGrid.Columns>
+                    </DataGrid>
                     <TextBlock Text="Saved Conquest tasks" FontWeight="SemiBold" Margin="4,4,4,4" />
                     <Button x:Name="AddNewTaskButton" Content="Add new task" HorizontalAlignment="Right"
                             Margin="4" Padding="14,6" Click="AddNewTaskButton_Click" />

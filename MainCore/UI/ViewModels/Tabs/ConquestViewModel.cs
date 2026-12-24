@@ -419,6 +419,9 @@ namespace MainCore.UI.ViewModels.Tabs
             IsEditingConquest = false;
             ActionButtonText = "Action";
             TaskWaves.Clear();
+            ImportRows.Clear();
+            _importAccount = AccountId.Empty;
+            ImportSummary = "Choose an Excel workbook to preview its plans.";
             _loadedTaskWaveTask = null;
             SetTroopTribe(TribeEnums.Any);
             OriginCoordinates = "";

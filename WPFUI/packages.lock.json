@@ -103,6 +103,11 @@
           "Microsoft.Extensions.Logging.Debug": "10.0.11"
         }
       },
+      "ExcelDataReader": {
+        "type": "Transitive",
+        "resolved": "3.9.0",
+        "contentHash": "3lEkUzG67UWPYj/xlX5Hua3MeQQktnK0B7WGzDjLpdJpBtct7szX0E4WB3Kl6C/8bNnbkyT2eO0FSPV+9CCemw=="
+      },
       "FluentResults": {
         "type": "Transitive",
         "resolved": "4.0.0",
@@ -755,6 +760,7 @@
       "maincore": {
         "type": "Project",
         "dependencies": {
+          "ExcelDataReader": "[3.9.0, )",
           "FluentResults": "[4.0.0, )",
           "FluentValidation": "[12.1.1, )",
           "FluentValidation.DependencyInjectionExtensions": "[12.1.1, )",
