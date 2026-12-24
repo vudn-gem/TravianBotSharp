@@ -250,6 +250,13 @@ or an offline account can still delay it. The value is retained when editing or
 duplicating a saved plan; older plans default to 120 seconds. Allow enough time
 for preparation and the final checks: starting too close to send time causes the
 attack to be skipped rather than sent late.
+An account that is sleeping wakes up 30 minutes before a queued Conquest
+preparation time so it can reopen the browser. Sleep is deferred while a
+Conquest is due to prepare within that window. While sleeping, TBS checks for
+new or changed Conquest plans once per minute; these can therefore be detected
+up to one minute late. Browser startup and other tasks can still delay
+preparation. Restarting an account preserves queued Conquest plans rather than
+canceling them.
 Use **Test delay** to measure the final Confirm request after entering target
 coordinates. It sends a real one-troop normal attack using the first available
 non-Catapult, non-Hero troop, so the troop may be lost. The result is request-to-

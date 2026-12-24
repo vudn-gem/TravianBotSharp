@@ -132,7 +132,7 @@ namespace MainCore.Services
 
                 var editableStatus = task.Status is "Scheduled" or "Waiting to retry" or
                     "Paused" or "Canceled" or "Skipped" or "Expired";
-                if (!editableStatus || (!queue.Tasks.Contains(task) && !task.IsFinished))
+                if (!editableStatus || (task.CancelRequested && !task.IsFinished))
                     return false;
                 var history = _conquestHistory.GetOrAdd(accountId, _ => []);
                 lock (history) return history.Contains(task);
@@ -163,7 +163,7 @@ namespace MainCore.Services
                 {
                     var historyIndex = history.IndexOf(original);
                     if (historyIndex < 0 ||
-                        (!queue.Tasks.Contains(original) && !original.IsFinished) ||
+                        (original.CancelRequested && !original.IsFinished) ||
                         queue.Tasks.OfType<ConquestTask.Task>()
                             .Any(existing => !ReferenceEquals(existing, original) && existing.Key == replacement.Key))
                         return false;
@@ -177,8 +177,8 @@ namespace MainCore.Services
                     replacement.Persist = () => SaveConquest(replacement);
                     replacement.Persist();
 
-                    if (queue.Tasks.Remove(original))
-                        GetActor(accountId).Add(replacement, first: false);
+                    queue.Tasks.Remove(original);
+                    GetActor(accountId).Add(replacement, first: false);
                     history[historyIndex] = replacement;
                 }
             }
@@ -190,6 +190,17 @@ namespace MainCore.Services
         {
             var queue = GetTaskQueue(accountId);
             lock (queue) return queue.Tasks.OfType<ConquestTask.Task>().Any();
+        }
+
+        public DateTime? GetNextConquestPreparation(AccountId accountId)
+        {
+            var queue = GetTaskQueue(accountId);
+            lock (queue)
+                return queue.Tasks.OfType<ConquestTask.Task>()
+                    .Where(task => !task.IsFinished && !task.CancelRequested &&
+                        !task.ConfirmationAttempted && task.Attempts < 2)
+                    .Select(task => (DateTime?)task.ExecuteAt)
+                    .Min();
         }
 
         public bool DeleteConquest(AccountId accountId, ConquestTask.Task task)
@@ -626,22 +637,10 @@ namespace MainCore.Services
                 {
                     queue.EvasionPlannedMovements.Clear();
                     queue.EvasionCompletedArrivals.Clear();
-                    foreach (var task in queue.Tasks.OfType<ConquestTask.Task>())
-                    {
-                        if (task.RequestCancel())
-                        {
-                            task.Status = task.Stage == StageEnums.Executing ? "Canceling" : "Canceled";
-                            task.IsFinished = task.Stage != StageEnums.Executing;
-                        }
-                        else if (task.ConfirmationAttempted && !task.IsFinished)
-                        {
-                            task.Status = "Check in game";
-                        }
-                        task.Persist?.Invoke();
-                    }
+                    queue.Tasks.RemoveAll(task => task is not ConquestTask.Task conquest || conquest.IsFinished);
                 }
-                GetActor(accountId).Clear();
             }
+            rxQueue.Enqueue(new TasksModified(accountId));
             reportMonitor.Reset(accountId);
             incomingTroopsMonitor.Reset(accountId);
         }

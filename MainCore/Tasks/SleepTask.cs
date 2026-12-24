@@ -13,8 +13,11 @@ namespace MainCore.Tasks
         ILogger logger,
         OpenBrowserCommand.Handler openBrowserCommand,
         TaskManager taskManager,
-        SleepNotificationService sleepNotificationService)
+        SleepNotificationService sleepNotificationService,
+        TimeProvider timeProvider)
     {
+        private static readonly TimeSpan ConquestWakeLead = TimeSpan.FromMinutes(30);
+
         public sealed class Task(AccountId accountId) : AccountTask(accountId)
         {
             private TimeSpan? _nextSleepDuration;
@@ -80,6 +83,14 @@ namespace MainCore.Tasks
             Task task,
             CancellationToken cancellationToken)
         {
+            var conquestPreparation = taskManager.GetNextConquestPreparation(task.AccountId);
+            if (conquestPreparation is { } preparation &&
+                preparation <= timeProvider.GetLocalNow().LocalDateTime.Add(ConquestWakeLead))
+            {
+                task.ExecuteAt = preparation.AddSeconds(1);
+                return Result.Ok();
+            }
+
             using (var context = contextFactory.CreateDbContext())
             {
                 if (!context.BooleanByName(task.AccountId, AccountSettingEnums.KeepFarmListDuringSleep))
@@ -88,7 +99,7 @@ namespace MainCore.Tasks
             await browser.Shutdown();
             if (cancellationToken.IsCancellationRequested) return Cancel.Error;
             var sleepDuration = task.GetSleepDuration(GetSleepDuration(task.AccountId));
-            var expectedWakeUp = DateTimeOffset.Now.Add(sleepDuration);
+            var expectedWakeUp = timeProvider.GetLocalNow().Add(sleepDuration);
             sleepNotificationService.NotifySleep(task.AccountId, sleepDuration, expectedWakeUp);
             var sleepResult = await Sleep(task, expectedWakeUp, cancellationToken);
             if (sleepResult.IsFailed) return sleepResult;
@@ -100,7 +111,7 @@ namespace MainCore.Tasks
             await openBrowserCommand.HandleAsync(new(task.AccountId, access), cancellationToken);
 
             var activityDuration = task.GetWorkDuration(GetWorkDuration(task.AccountId));
-            task.ExecuteAt = DateTime.Now.Add(activityDuration);
+            task.ExecuteAt = timeProvider.GetLocalNow().LocalDateTime.Add(activityDuration);
             sleepNotificationService.NotifyWakeUp(task.AccountId, access.Username, activityDuration);
             return Result.Ok();
         }
@@ -114,13 +125,26 @@ namespace MainCore.Tasks
         private async Task<Result> Sleep(Task task, DateTimeOffset expectedWakeUp, CancellationToken cancellationToken)
         {
             int lastMinute = 0;
+            var nextConquestCheck = DateTime.MinValue;
             while (true)
             {
                 if (cancellationToken.IsCancellationRequested) return Cancel.Error;
 
-                var now = DateTimeOffset.Now;
+                var now = timeProvider.GetLocalNow();
                 var wakeUpAt = task.GetWakeUpAt(expectedWakeUp);
-                if (task.IsWakeUpDue(expectedWakeUp, now)) return Result.Ok();
+                if (task.IsWakeUpDue(expectedWakeUp, now))
+                    return Result.Ok();
+                if (now.LocalDateTime >= nextConquestCheck)
+                {
+                    var conquestPreparation = taskManager.GetNextConquestPreparation(task.AccountId);
+                    if (conquestPreparation is { } preparation &&
+                        preparation <= now.LocalDateTime.Add(ConquestWakeLead))
+                        return Result.Ok();
+                    nextConquestCheck = now.LocalDateTime.AddMinutes(1);
+                    if (conquestPreparation is { } nextPreparation &&
+                        nextPreparation - ConquestWakeLead < nextConquestCheck)
+                        nextConquestCheck = nextPreparation - ConquestWakeLead;
+                }
                 var timeRemaining = wakeUpAt - now;
                 try
                 {

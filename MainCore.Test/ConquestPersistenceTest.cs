@@ -3,6 +3,7 @@ using MainCore.Infrasturecture.Persistence;
 using MainCore.Models;
 using MainCore.Services;
 using MainCore.Tasks;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace MainCore.Test
@@ -290,6 +291,91 @@ namespace MainCore.Test
                     context.ConquestPlans.ShouldBeEmpty();
             }
             finally { File.Delete(path); }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void EditingCanceledOrMissingPlanSchedulesReplacement(bool canceled)
+        {
+            using var connection = new SqliteConnection("Data Source=:memory:");
+            connection.Open();
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+            using (var context = new AppDbContext(options))
+            {
+                context.Database.EnsureCreated();
+                context.Accounts.Add(new Account { Id = 1, Username = "test", Server = "https://example.com" });
+                context.Villages.Add(new Village { Id = 2, AccountId = 1, Name = "Home" });
+                context.SaveChanges();
+            }
+            var factory = Substitute.For<IDbContextFactory<AppDbContext>>();
+            factory.CreateDbContext().Returns(_ => new AppDbContext(options));
+            var logger = Substitute.For<Serilog.ILogger>();
+            var outbox = new ReportNotificationOutbox(Path.Combine(Path.GetTempPath(), $"tbs-unused-{Guid.NewGuid():N}.db"));
+            var manager = new TaskManager(new RxQueue(factory), factory, logger,
+                new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
+            var accountId = new AccountId(1);
+            var send = DateTime.Now.AddDays(1);
+            var original = new ConquestTask.Task(accountId, new(2), -3, 34, CreateTask().Waves,
+                send.AddHours(1), send, 0.4);
+            manager.TryAdd(original).ShouldBeTrue();
+            if (canceled)
+                manager.CancelConquest(accountId, original).ShouldBeTrue();
+            else
+                manager.GetTaskQueue(accountId).Tasks.Remove(original).ShouldBeTrue();
+
+            manager.CanEditConquestPlan(accountId, original).ShouldBeTrue();
+            var replacement = new ConquestTask.Task(accountId, new(2), -4, 34, original.Waves,
+                send.AddHours(2), send.AddHours(1), 0.4);
+            manager.UpdateConquestPlan(accountId, original, replacement).ShouldBeTrue();
+            manager.GetTaskList(accountId).OfType<ConquestTask.Task>().Single().ShouldBeSameAs(replacement);
+            manager.GetConquests(accountId).Single().ShouldBeSameAs(replacement);
+            using var saved = new AppDbContext(options);
+            saved.ConquestPlans.Single().Status.ShouldBe("Scheduled");
+            original.ConfirmationAttempted = true;
+            manager.CanEditConquestPlan(accountId, original).ShouldBeFalse();
+        }
+
+        [Fact]
+        public void AccountRestartPreservesScheduledConquestAndRemovesOtherTasks()
+        {
+            using var connection = new SqliteConnection("Data Source=:memory:");
+            connection.Open();
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options;
+            using (var context = new AppDbContext(options))
+            {
+                context.Database.EnsureCreated();
+                context.Accounts.Add(new Account { Id = 1, Username = "test", Server = "https://example.com" });
+                context.Villages.Add(new Village { Id = 2, AccountId = 1, Name = "Home" });
+                context.SaveChanges();
+            }
+            var factory = Substitute.For<IDbContextFactory<AppDbContext>>();
+            factory.CreateDbContext().Returns(_ => new AppDbContext(options));
+            var logger = Substitute.For<Serilog.ILogger>();
+            var outbox = new ReportNotificationOutbox(Path.Combine(Path.GetTempPath(), $"tbs-unused-{Guid.NewGuid():N}.db"));
+            var manager = new TaskManager(new RxQueue(factory), factory, logger,
+                new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
+            var accountId = new AccountId(1);
+            var send = DateTime.Now.AddDays(1);
+            var task = new ConquestTask.Task(accountId, new(2), -3, 34, CreateTask().Waves,
+                send.AddHours(1), send, 0.4);
+            manager.TryAdd(task).ShouldBeTrue();
+            var completed = new ConquestTask.Task(accountId, new(2), -4, 34, CreateTask().Waves,
+                send.AddHours(1), send, 0.4);
+            manager.TryAdd(completed).ShouldBeTrue();
+            completed.Status = "Completed";
+            completed.IsFinished = true;
+            completed.Persist?.Invoke();
+            manager.Add(new SleepTask.Task(accountId));
+
+            manager.Clear(accountId);
+
+            manager.GetTaskList(accountId).Single().ShouldBeSameAs(task);
+            task.CancelRequested.ShouldBeFalse();
+            task.IsFinished.ShouldBeFalse();
+            manager.GetConquests(accountId).ShouldContain(completed);
+            using var saved = new AppDbContext(options);
+            saved.ConquestPlans.Single(plan => plan.Id == task.PlanId).Status.ShouldBe("Scheduled");
         }
     }
 }

@@ -182,7 +182,7 @@ namespace MainCore.UI.ViewModels.Tabs
             if (!_taskManager.CanEditConquestPlan(AccountId, task))
             {
                 await _dialogService.SendMessage("Warning",
-                    "Only waiting, canceled, skipped, or expired tasks without a confirmation attempt can be edited.");
+                    "This plan cannot be edited while executing or canceling, after confirmation was attempted, or after it completed or failed.");
                 return;
             }
 
