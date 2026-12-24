@@ -226,7 +226,8 @@
                     <Button x:Name="AddNewTaskButton" Content="Add new task" HorizontalAlignment="Right"
                             Margin="4" Padding="14,6" Click="AddNewTaskButton_Click" />
                     <DataGrid x:Name="ConquestTasks" AutoGenerateColumns="False" IsReadOnly="True"
-                              CanUserAddRows="False" SelectionMode="Single" Height="230"
+                              CanUserAddRows="False" SelectionMode="Single"
+                              ScrollViewer.VerticalScrollBarVisibility="Disabled"
                               HorizontalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Origin" Binding="{Binding Origin}" />
