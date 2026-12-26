@@ -11,6 +11,7 @@ namespace MainCore.UI.ViewModels.Tabs
     using Result = FluentResults.Result;
 
     using ReactiveUI.Primitives;
+    using ReactiveUI.Primitives.Concurrency;
     using ReactiveUI.Primitives.Signals;
 
     [RegisterSingleton<ConquestViewModel>]
@@ -50,13 +51,21 @@ namespace MainCore.UI.ViewModels.Tabs
 
         public void RefreshConquests()
         {
-            var selected = SelectedConquest?.Task;
-            Conquests = _taskManager.GetConquests(AccountId).Select(task => new ConquestTaskRow(
-                task, task.OriginName, task.Target, task.WaveCount, task.PrepareAt,
-                task.SendAt, task.ArrivalAt, task.Status, task.Attempts, task.LastError)).ToList();
-            SelectedConquest = Conquests.FirstOrDefault(row => ReferenceEquals(row.Task, selected));
-            CanEditSelectedTaskWaves = SelectedConquest is { } row &&
-                _taskManager.CanEditConquestWaves(AccountId, row.Task);
+            RxSchedulers.MainThreadScheduler.Schedule(
+                state: this,
+                action: static (_, @this) =>
+                {
+                    var selected = @this.SelectedConquest?.Task;
+                    @this.Conquests = @this._taskManager.GetConquests(@this.AccountId).Select(task =>
+                        new ConquestTaskRow(task, task.OriginName, task.Target, task.WaveCount,
+                            task.PrepareAt, task.SendAt, task.ArrivalAt, task.Status,
+                            task.Attempts, task.LastError)).ToList();
+                    @this.SelectedConquest = @this.Conquests.FirstOrDefault(
+                        row => ReferenceEquals(row.Task, selected));
+                    @this.CanEditSelectedTaskWaves = @this.SelectedConquest is { } row &&
+                        @this._taskManager.CanEditConquestWaves(@this.AccountId, row.Task);
+                    return ReactiveUI.Primitives.Disposables.EmptyDisposable.Instance;
+                });
         }
 
         [ReactiveCommand]
@@ -405,30 +414,36 @@ namespace MainCore.UI.ViewModels.Tabs
 
         protected override async Task Load(AccountId accountId)
         {
-            RefreshConquests();
+            RxSchedulers.MainThreadScheduler.Schedule(_ => RefreshConquests());
             await LoadVillagesCommand.Execute(accountId);
         }
 
         protected override Task OnAccountContextInvalidated()
         {
-            Villages.Load([]);
-            Conquests = [];
-            SelectedConquest = null;
-            CanEditSelectedTaskWaves = false;
-            _editingConquestTask = null;
-            IsEditingConquest = false;
-            ActionButtonText = "Action";
-            TaskWaves.Clear();
-            ImportRows.Clear();
-            _importAccount = AccountId.Empty;
-            ImportSummary = "Choose an Excel workbook to preview its plans.";
-            _loadedTaskWaveTask = null;
-            SetTroopTribe(TribeEnums.Any);
-            OriginCoordinates = "";
-            OriginX = 0;
-            OriginY = 0;
-            TournamentSquareLevel = 0;
-            TournamentSquareText = "Tournament Square level: 0";
+            RxSchedulers.MainThreadScheduler.Schedule(
+                state: this,
+                action: static (_, @this) =>
+                {
+                    @this.Villages.Load([]);
+                    @this.Conquests = [];
+                    @this.SelectedConquest = null;
+                    @this.CanEditSelectedTaskWaves = false;
+                    @this._editingConquestTask = null;
+                    @this.IsEditingConquest = false;
+                    @this.ActionButtonText = "Action";
+                    @this.TaskWaves.Clear();
+                    @this.ImportRows.Clear();
+                    @this._importAccount = AccountId.Empty;
+                    @this.ImportSummary = "Choose an Excel workbook to preview its plans.";
+                    @this._loadedTaskWaveTask = null;
+                    @this.SetTroopTribe(TribeEnums.Any);
+                    @this.OriginCoordinates = "";
+                    @this.OriginX = 0;
+                    @this.OriginY = 0;
+                    @this.TournamentSquareLevel = 0;
+                    @this.TournamentSquareText = "Tournament Square level: 0";
+                    return ReactiveUI.Primitives.Disposables.EmptyDisposable.Instance;
+                });
             return Task.CompletedTask;
         }
 

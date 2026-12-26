@@ -29,6 +29,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CP.Extensions.Hosting.ReactiveUI.Wpf" Version="5.0.0" />
+    <PackageReference Include="ExcelDataReader" Version="3.9.0" />
     <PackageReference Include="MaterialDesignThemes" Version="5.3.2" />
     <PackageReference Include="ReactiveUI.Drawing" Version="24.2.0" />
     <PackageReference Include="ReactiveUI.WPF" Version="24.2.0" />    
@@ -43,5 +44,10 @@
       <_Parameter1>WPFUI.Test</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
+
+  <Target Name="VerifyExcelDataReaderPublishAsset" AfterTargets="Publish">
+    <Error Condition="!Exists('$(PublishDir)ExcelDataReader.dll')"
+           Text="ExcelDataReader.dll must be included beside the published application." />
+  </Target>
   
 </Project>
