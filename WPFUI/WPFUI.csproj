@@ -46,7 +46,7 @@
   </ItemGroup>
 
   <Target Name="VerifyExcelDataReaderPublishAsset" AfterTargets="Publish">
-    <Error Condition="!Exists('$(PublishDir)ExcelDataReader.dll')"
+    <Error Condition="'$(PublishSingleFile)' != 'true' And !Exists('$(PublishDir)ExcelDataReader.dll')"
            Text="ExcelDataReader.dll must be included beside the published application." />
   </Target>
   
