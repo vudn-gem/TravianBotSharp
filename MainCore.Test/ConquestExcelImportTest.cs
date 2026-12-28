@@ -86,6 +86,121 @@ namespace MainCore.Test
             task.Waves.ShouldAllBe(wave => wave.CatapultTarget1 == 99);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReadsPreparationForEachRowAndSheet(bool numericNotes)
+        {
+            using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/1/0/0/0", 3,
+                noteHeader: " note ", firstNote: "90", secondNote: "120", otherSheetNote: "180",
+                numericNotes: numericNotes);
+            var result = ConquestExcelImport.Read(workbook,
+                [new(1, "Home", 10, 20, 7), new(2, "Other", 11, 20, 7)], Now, 300);
+
+            result.Rows.Count.ShouldBe(3);
+            result.Rows.Select(row => row.PrepareSeconds).ShouldBe([90, 120, 180]);
+            result.Diagnostics.ShouldBeEmpty();
+            foreach (var row in result.Rows)
+            {
+                row.PrepareAt.ShouldBe(row.SendAt.AddSeconds(-row.PrepareSeconds));
+                new ConquestImportRowViewModel(row).TimingSettings.ShouldContain($"prepare {row.PrepareSeconds}s");
+                ConquestExcelImport.CreateTask(new(1), row, 99).Value.PrepareSeconds.ShouldBe(row.PrepareSeconds);
+            }
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void EmptyNoteUsesConfiguredPreparation(string? note)
+        {
+            using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/1/0/0/0", 3,
+                noteHeader: "Note", firstNote: note);
+            var result = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], Now, 150);
+            result.Rows.Single().PrepareSeconds.ShouldBe(150);
+            result.Diagnostics.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void MissingNoteHeaderUsesConfiguredPreparation()
+        {
+            using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/1/0/0/0", 3, firstNote: "90");
+            var result = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], Now, 150);
+            result.Rows.Single().PrepareSeconds.ShouldBe(150);
+            result.Diagnostics.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public void AmbiguousNoteHeadersUseConfiguredPreparation()
+        {
+            using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/1/0/0/0", 3,
+                noteHeader: "Note", firstNote: "90", duplicateNoteHeader: true);
+            var result = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], Now, 150);
+            result.Rows.Single().PrepareSeconds.ShouldBe(150);
+            result.Diagnostics.Count.ShouldBe(2);
+            result.Diagnostics.ShouldAllBe(issue => issue.RowNumber == 3 && issue.Message.Contains("Multiple"));
+        }
+
+        [Theory]
+        [InlineData("-1")]
+        [InlineData("1.5")]
+        [InlineData("60.0")]
+        [InlineData("1e2")]
+        [InlineData("invalid")]
+        [InlineData("2147483648")]
+        public void InvalidNoteUsesConfiguredPreparationAndRecordsDiagnostic(string note)
+        {
+            using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/1/0/0/0", 3,
+                noteHeader: "Note", firstNote: note);
+            var result = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], Now, 150);
+            result.Rows.Single().PrepareSeconds.ShouldBe(150);
+            result.Rows.Single().Warning.ShouldBeEmpty();
+            result.Diagnostics.Single().RowNumber.ShouldBe(6);
+            result.Issues.Count.ShouldBe(1);
+        }
+
+        [Fact]
+        public void FormulaErrorUsesConfiguredPreparationAndRecordsDiagnostic()
+        {
+            using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/1/0/0/0", 3,
+                noteHeader: "Note", firstNote: "#DIV/0!", firstNoteError: true);
+            var result = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], Now, 150);
+            result.Rows.Single().PrepareSeconds.ShouldBe(150);
+            result.Rows.Single().Warning.ShouldBeEmpty();
+            result.Diagnostics.Single().RowNumber.ShouldBe(6);
+        }
+
+        [Fact]
+        public void ZeroAndLargeNoteValuesUseExistingPreparationScheduling()
+        {
+            using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/1/0/0/0", 3,
+                noteHeader: "Note", firstNote: "0", secondNote: "2147483647");
+            var rows = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], Now).Rows;
+            rows.Count.ShouldBe(2);
+            rows[0].PrepareSeconds.ShouldBe(0);
+            rows[0].PrepareAt.ShouldBe(rows[0].SendAt);
+            rows[1].PrepareSeconds.ShouldBe(int.MaxValue);
+            rows[1].PrepareAt.ShouldBe(Now);
+        }
+
+        [Fact]
+        public void ImportPreviewAndTaskRetainMilliseconds()
+        {
+            var arrival = Now.AddDays(1).AddMilliseconds(123);
+            using var workbook = Workbook(arrival, "19/0/0/0/0/0/0/1/0/0/0", 3);
+            var row = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], Now).Rows.Single();
+            var preview = new ConquestImportRowViewModel(row);
+            var task = ConquestExcelImport.CreateTask(new(1), row, preview.CatapultTarget).Value;
+
+            preview.ArrivalAt.ShouldBe(arrival);
+            preview.SendAt.ShouldBe(row.SendAt);
+            preview.SendAt.Millisecond.ShouldBe(723);
+            preview.PrepareAt.ShouldBe(row.SendAt.AddSeconds(-60));
+            task.ArrivalAt.ShouldBe(preview.ArrivalAt);
+            task.SendAt.ShouldBe(preview.SendAt);
+            task.PrepareAt.ShouldBe(preview.PrepareAt);
+        }
+
         [Fact]
         public void RejectsExpiredAndMalformedRows()
         {
@@ -121,7 +236,8 @@ namespace MainCore.Test
             var manager = new TaskManager(new RxQueue(factory), factory, logger,
                 new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
             var now = DateTime.Now;
-            using var workbook = Workbook(now.AddDays(2), "19/0/0/0/0/0/0/1/0/0/0", 3);
+            using var workbook = Workbook(now.AddDays(2), "19/0/0/0/0/0/0/1/0/0/0", 3,
+                noteHeader: "Note", firstNote: "150");
             var row = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], now).Rows.Single();
             var task = ConquestExcelImport.CreateTask(new(1), row, new ConquestImportRowViewModel(row).CatapultTarget).Value;
 
@@ -133,10 +249,14 @@ namespace MainCore.Test
             plan.SendAt.ShouldBe(row.SendAt);
             var restored = ConquestPlanPersistence.Restore(plan, now, true);
             restored.Waves.Single().CatapultTarget1.ShouldBe(99);
-            restored.PrepareSeconds.ShouldBe(60);
+            restored.PrepareSeconds.ShouldBe(150);
+            restored.PrepareAt.ShouldBe(row.SendAt.AddSeconds(-150));
         }
 
-        private static MemoryStream Workbook(DateTime arrival, string troops, int? targetCode)
+        private static MemoryStream Workbook(DateTime arrival, string troops, int? targetCode,
+            string? noteHeader = null, string? firstNote = null, string? secondNote = null,
+            string? otherSheetNote = null, bool numericNotes = false, bool duplicateNoteHeader = false,
+            bool firstNoteError = false)
         {
             var output = new MemoryStream();
             using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
@@ -177,17 +297,22 @@ namespace MainCore.Test
                     """);
                 var serial = arrival.ToOADate().ToString("R", CultureInfo.InvariantCulture);
                 var targetCell = targetCode.HasValue ? $"""<c r="M2"><v>{targetCode}</v></c>""" : "";
-                string Sheet(int x) => $"""
+                string NoteCell(string column, int row, string? value, bool cellError = false) => value is null ? "" :
+                    cellError ? $"""<c r="{column}{row}" t="e"><f>1/0</f><v>{System.Security.SecurityElement.Escape(value)}</v></c>""" :
+                    numericNotes
+                        ? $"""<c r="{column}{row}"><v>{System.Security.SecurityElement.Escape(value)}</v></c>"""
+                        : $"""<c r="{column}{row}" t="inlineStr"><is><t xml:space="preserve">{System.Security.SecurityElement.Escape(value)}</t></is></c>""";
+                string Sheet(int x, string noteColumn, string? first, string? second, bool cellError = false) => $"""
                     <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
                       <row r="2">{targetCell}<c r="O2"><v>0.4</v></c></row>
-                      <row r="3"><c r="K3" t="inlineStr"><is><t>Troops</t></is></c><c r="N3" t="inlineStr"><is><t>Time end</t></is></c></row>
-                      <row r="6"><c r="C6"><v>30</v></c><c r="D6"><v>40</v></c><c r="E6"><v>{x}</v></c><c r="F6"><v>20</v></c><c r="G6"><v>6</v></c><c r="H6"><v>7</v></c><c r="I6"><v>0</v></c><c r="J6"><v>1</v></c><c r="K6" t="inlineStr"><is><t>{troops}</t></is></c><c r="N6" s="1"><v>{serial}</v></c></row>
-                      <row r="7"><c r="C7"><v>30</v></c><c r="E7"><v>{x}</v></c><c r="F7"><v>20</v></c></row>
+                      <row r="3"><c r="K3" t="inlineStr"><is><t>Troops</t></is></c><c r="N3" t="inlineStr"><is><t>Time end</t></is></c>{(noteHeader is null ? "" : $"""<c r="{noteColumn}3" t="inlineStr"><is><t xml:space="preserve">{System.Security.SecurityElement.Escape(noteHeader)}</t></is></c>""")}{(duplicateNoteHeader ? """<c r="R3" t="inlineStr"><is><t>Note</t></is></c>""" : "")}</row>
+                      <row r="6"><c r="C6"><v>30</v></c><c r="D6"><v>40</v></c><c r="E6"><v>{x}</v></c><c r="F6"><v>20</v></c><c r="G6"><v>6</v></c><c r="H6"><v>7</v></c><c r="I6"><v>0</v></c><c r="J6"><v>1</v></c><c r="K6" t="inlineStr"><is><t>{troops}</t></is></c><c r="N6" s="1"><v>{serial}</v></c>{NoteCell(noteColumn, 6, first, cellError)}</row>
+                      <row r="7"><c r="C7"><v>30</v></c>{(second is null ? "" : "<c r=\"D7\"><v>40</v></c>")}<c r="E7"><v>{x}</v></c><c r="F7"><v>20</v></c>{(second is null ? "" : $"""<c r="G7"><v>6</v></c><c r="H7"><v>7</v></c><c r="I7"><v>0</v></c><c r="J7"><v>1</v></c><c r="K7" t="inlineStr"><is><t>{troops}</t></is></c><c r="N7" s="1"><v>{serial}</v></c>{NoteCell(noteColumn, 7, second)}""")}</row>
                       <row r="8"><c r="C8"><v>30</v></c><c r="E8"><v>99</v></c><c r="F8"><v>99</v></c></row>
                     </sheetData></worksheet>
                     """;
-                Add("xl/worksheets/sheet1.xml", Sheet(10));
-                Add("xl/worksheets/sheet2.xml", Sheet(11));
+                Add("xl/worksheets/sheet1.xml", Sheet(10, "P", firstNote, secondNote, firstNoteError));
+                Add("xl/worksheets/sheet2.xml", Sheet(11, "Q", otherSheetNote, null));
             }
             output.Position = 0;
             return output;

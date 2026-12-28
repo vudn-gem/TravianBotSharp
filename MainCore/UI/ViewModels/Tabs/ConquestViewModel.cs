@@ -21,6 +21,7 @@ namespace MainCore.UI.ViewModels.Tabs
         private readonly TaskManager _taskManager;
         private readonly DialogService _dialogService;
         private readonly ChromeManager _chromeManager;
+        private readonly ILogger _logger;
         private TribeEnums _originTribe;
         private TribeEnums _selectedTaskTribe;
         private ConquestTask.Task? _loadedTaskWaveTask;
@@ -350,12 +351,14 @@ namespace MainCore.UI.ViewModels.Tabs
             TaskManager taskManager,
             DialogService dialogService,
             RxQueue rxQueue,
-            ChromeManager chromeManager)
+            ChromeManager chromeManager,
+            ILogger logger)
         {
             _contextFactory = contextFactory;
             _taskManager = taskManager;
             _dialogService = dialogService;
             _chromeManager = chromeManager;
+            _logger = logger;
 
             LoadVillagesCommand
                 .ObserveOn(RxSchedulers.MainThreadScheduler)
@@ -529,7 +532,7 @@ namespace MainCore.UI.ViewModels.Tabs
             TargetX = task.TargetX.ToString(CultureInfo.InvariantCulture);
             TargetY = task.TargetY.ToString(CultureInfo.InvariantCulture);
             ArrivalDate = task.ArrivalAt.Date;
-            ArrivalTime = task.ArrivalAt.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            ArrivalTime = FormatArrivalTime(task.ArrivalAt);
             SlowestTroopSpeed = task.SlowestTroopSpeed.ToString(CultureInfo.InvariantCulture);
             BootsPercent = task.BootsPercent.ToString(CultureInfo.InvariantCulture);
             ArtifactMultiplier = task.ArtifactMultiplier.ToString(CultureInfo.InvariantCulture);
@@ -564,9 +567,9 @@ namespace MainCore.UI.ViewModels.Tabs
             var plan = result.Value;
             PlanPreview =
                 $"Distance: {plan.Calculation.Distance:F2} fields | Travel: {plan.Calculation.TravelTime:hh\\:mm\\:ss}" +
-                $"{Environment.NewLine}Prepare: {ConquestTask.Task.CalculatePrepareAt(plan.Calculation.SendAt, plan.PrepareSeconds, DateTime.Now):yyyy-MM-dd HH:mm:ss}" +
-                $"{Environment.NewLine}Send: {plan.Calculation.SendAt:yyyy-MM-dd HH:mm:ss}" +
-                $"{Environment.NewLine}Arrive: {plan.ArrivalAt:yyyy-MM-dd HH:mm:ss} | Waves: {plan.Waves.Count}";
+                $"{Environment.NewLine}Prepare: {ConquestTask.Task.CalculatePrepareAt(plan.Calculation.SendAt, plan.PrepareSeconds, DateTime.Now):yyyy-MM-dd HH:mm:ss.fff}" +
+                $"{Environment.NewLine}Send: {plan.Calculation.SendAt:yyyy-MM-dd HH:mm:ss.fff}" +
+                $"{Environment.NewLine}Arrive: {plan.ArrivalAt:yyyy-MM-dd HH:mm:ss.fff} | Waves: {plan.Waves.Count}";
         }
 
         [ReactiveCommand]
@@ -752,7 +755,7 @@ namespace MainCore.UI.ViewModels.Tabs
 
             await _dialogService.SendMessage(
                 "Information",
-                $"{(editingTask is null ? "Added" : "Updated")} conquest task. Scheduled to prepare at {task.PrepareAt:yyyy-MM-dd HH:mm:ss}.");
+                $"{(editingTask is null ? "Added" : "Updated")} conquest task. Scheduled to prepare at {task.PrepareAt:yyyy-MM-dd HH:mm:ss.fff}.");
         }
 
         private Result<PlannedConquest> TryBuildPlan()
@@ -771,9 +774,9 @@ namespace MainCore.UI.ViewModels.Tabs
             if (!int.TryParse(PrepareSeconds, NumberStyles.Integer, CultureInfo.InvariantCulture, out var prepareSeconds) ||
                 prepareSeconds < 0)
                 return Result.Fail("Prepare time must be a non-negative whole number of seconds.");
-            if (ArrivalDate is null ||
-                !TimeOnly.TryParseExact(ArrivalTime, ["H:mm:ss", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
-                return Result.Fail("Choose an arrival date and enter the time as HH:mm:ss.");
+            var time = ParseArrivalTime(ArrivalTime);
+            if (ArrivalDate is null || time is null)
+                return Result.Fail("Choose an arrival date and enter the time as HH:mm:ss or HH:mm:ss.fff.");
 
             if (TroopWaves.Count is < 1 or > ConquestWave.MaxWaves)
                 return Result.Fail($"Wave Builder supports 1 to {ConquestWave.MaxWaves} waves.");
@@ -801,7 +804,7 @@ namespace MainCore.UI.ViewModels.Tabs
             if (village is null)
                 return Result.Fail("Selected village no longer belongs to this account.");
 
-            var arrivalAt = ArrivalDate.Value.Date.Add(time.ToTimeSpan());
+            var arrivalAt = ArrivalDate.Value.Date.Add(time.Value.ToTimeSpan());
             if (arrivalAt <= DateTime.Now)
                 return Result.Fail("Arrival time must be in the future.");
 
@@ -831,6 +834,13 @@ namespace MainCore.UI.ViewModels.Tabs
                 prepareSeconds,
                 waves));
         }
+
+        private static TimeOnly? ParseArrivalTime(string input) =>
+            TimeOnly.TryParseExact(input, ["H:mm:ss", "HH:mm:ss", "H:mm:ss.fff", "HH:mm:ss.fff"],
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
+
+        private static string FormatArrivalTime(DateTime arrival) =>
+            arrival.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
 
         private static bool TryParseCoordinate(string input, out int coordinate) =>
             int.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out coordinate) &&

@@ -137,7 +137,7 @@
                             <DatePicker x:Name="ArrivalDate" />
                         </StackPanel>
                         <StackPanel Grid.Row="2" Grid.Column="1" Margin="4">
-                            <TextBlock Text="Arrival time (HH:mm:ss)" />
+                            <TextBlock Text="Arrival time (HH:mm:ss or HH:mm:ss.fff)" />
                             <TextBox x:Name="ArrivalTime" />
                         </StackPanel>
                         <StackPanel Grid.Row="3" Grid.Column="0" Margin="4">
@@ -206,9 +206,9 @@
                             <DataGridTextColumn Header="Target" Binding="{Binding Target}" IsReadOnly="True" />
                             <DataGridTextColumn Header="Waves" Binding="{Binding Waves}" IsReadOnly="True" />
                             <DataGridTextColumn Header="Troops (per wave)" Binding="{Binding Troops}" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Prepare" Binding="{Binding PrepareAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Send" Binding="{Binding SendAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" IsReadOnly="True" />
-                            <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Prepare" Binding="{Binding PrepareAt, StringFormat='yyyy-MM-dd HH:mm:ss.fff'}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Send" Binding="{Binding SendAt, StringFormat='yyyy-MM-dd HH:mm:ss.fff'}" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalAt, StringFormat='yyyy-MM-dd HH:mm:ss.fff'}" IsReadOnly="True" />
                             <DataGridTextColumn Header="Timing settings" Binding="{Binding TimingSettings}" IsReadOnly="True" />
                             <DataGridTemplateColumn Header="Catapult target">
                                 <DataGridTemplateColumn.CellTemplate>
@@ -233,9 +233,9 @@
                             <DataGridTextColumn Header="Origin" Binding="{Binding Origin}" />
                             <DataGridTextColumn Header="Target" Binding="{Binding Target}" />
                             <DataGridTextColumn Header="Waves" Binding="{Binding Waves}" />
-                            <DataGridTextColumn Header="Prepare" Binding="{Binding PrepareAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" />
-                            <DataGridTextColumn Header="Send" Binding="{Binding SendAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" />
-                            <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalAt, StringFormat='yyyy-MM-dd HH:mm:ss'}" />
+                            <DataGridTextColumn Header="Prepare" Binding="{Binding PrepareAt, StringFormat='yyyy-MM-dd HH:mm:ss.fff'}" />
+                            <DataGridTextColumn Header="Send" Binding="{Binding SendAt, StringFormat='yyyy-MM-dd HH:mm:ss.fff'}" />
+                            <DataGridTextColumn Header="Arrival" Binding="{Binding ArrivalAt, StringFormat='yyyy-MM-dd HH:mm:ss.fff'}" />
                             <DataGridTextColumn Header="Status" Binding="{Binding Status}" />
                             <DataGridTextColumn Header="Attempts" Binding="{Binding Attempts}" />
                             <DataGridTextColumn Header="Last error" Binding="{Binding LastError}" />

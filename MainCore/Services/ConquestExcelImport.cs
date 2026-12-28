@@ -15,7 +15,7 @@ namespace MainCore.Services
 
     public sealed record ConquestImportResult(
         IReadOnlyList<ConquestImportRow> Rows, IReadOnlyList<ConquestImportIssue> Issues,
-        int OtherVillages, int RecognizedSheets);
+        int OtherVillages, int RecognizedSheets, IReadOnlyList<ConquestImportIssue> Diagnostics);
 
     public static class ConquestExcelImport
     {
@@ -43,6 +43,7 @@ namespace MainCore.Services
             using var reader = ExcelReaderFactory.CreateReader(stream);
             var rows = new List<ConquestImportRow>();
             var issues = new List<ConquestImportIssue>();
+            var diagnostics = new List<ConquestImportIssue>();
             var otherVillages = 0;
             var recognizedSheets = 0;
             do
@@ -50,6 +51,7 @@ namespace MainCore.Services
                 var sheet = reader.Name;
                 var number = 0;
                 var recognized = false;
+                var noteColumn = -1;
                 object? delaySetting = null;
                 while (reader.Read())
                 {
@@ -63,7 +65,17 @@ namespace MainCore.Services
                     {
                         recognized = Text(Cell(10)).Equals("Troops", StringComparison.OrdinalIgnoreCase) &&
                             Text(Cell(13)).Equals("Time end", StringComparison.OrdinalIgnoreCase);
-                        if (recognized) recognizedSheets++;
+                        if (recognized)
+                        {
+                            recognizedSheets++;
+                            var noteColumns = Enumerable.Range(0, reader.FieldCount)
+                                .Where(index => Text(Cell(index)).Equals("Note", StringComparison.OrdinalIgnoreCase))
+                                .ToArray();
+                            if (noteColumns.Length == 1) noteColumn = noteColumns[0];
+                            else if (noteColumns.Length > 1)
+                                diagnostics.Add(new(sheet, number,
+                                    "Multiple Note columns; using the Plan attack preparation time."));
+                        }
                     }
                     if (!recognized || number < 6) continue;
                     if (Cell(2) is null && Cell(3) is null && Cell(10) is null && Cell(13) is null)
@@ -114,15 +126,27 @@ namespace MainCore.Services
                         Issue("The calculated send time has already passed.");
                         continue;
                     }
+                    var rowPrepareSeconds = prepareSeconds;
+                    var note = noteColumn >= 0 ? Cell(noteColumn) : null;
+                    var noteError = noteColumn >= 0 && noteColumn < reader.FieldCount &&
+                        reader.GetCellError(noteColumn) is not null;
+                    if (noteError || Text(note).Length != 0)
+                    {
+                        if (!noteError && PreparationSeconds(note, out var noteSeconds))
+                            rowPrepareSeconds = noteSeconds;
+                        else
+                            diagnostics.Add(new(sheet, number,
+                                "Invalid preparation time in Note; using the Plan attack preparation time."));
+                    }
                     var warning = fileSquare != village.TournamentSquareLevel
                         ? $"Tournament Square: Excel {fileSquare}, TBS {village.TournamentSquareLevel}; using TBS."
                         : "";
                     rows.Add(new(sheet, number, village, targetX, targetY, arrival, calculation.Value.SendAt,
-                        ConquestTask.Task.CalculatePrepareAt(calculation.Value.SendAt, prepareSeconds, now),
-                        speed, boots, artifact, delay, prepareSeconds, parsed.Value, warning));
+                        ConquestTask.Task.CalculatePrepareAt(calculation.Value.SendAt, rowPrepareSeconds, now),
+                        speed, boots, artifact, delay, rowPrepareSeconds, parsed.Value, warning));
                 }
             } while (reader.NextResult());
-            return new(rows, issues, otherVillages, recognizedSheets);
+            return new(rows, issues, otherVillages, recognizedSheets, diagnostics);
         }
 
         private static string Text(object? value) => Convert.ToString(value, CultureInfo.InvariantCulture)?.Trim() ?? "";
@@ -139,6 +163,11 @@ namespace MainCore.Services
             result = (int)number;
             return true;
         }
+
+        private static bool PreparationSeconds(object? value, out int result) =>
+            (value is string text
+                ? int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out result)
+                : Integer(value, out result)) && result >= 0;
 
         private static bool Arrival(object? value, out DateTime result)
         {

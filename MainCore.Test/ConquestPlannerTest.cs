@@ -28,6 +28,33 @@ namespace MainCore.Test
                 ConquestTask.Task.CalculatePrepareAt(now.AddHours(1), -1, now));
         }
 
+        [Theory]
+        [InlineData(2999, false)]
+        [InlineData(3000, false)]
+        [InlineData(3001, true)]
+        [InlineData(9999, true)]
+        [InlineData(10000, true)]
+        [InlineData(10001, true)]
+        public void PreparationMustFinishMoreThanThreeSecondsBeforeSend(int milliseconds, bool expected)
+        {
+            var preparedAt = new DateTime(2030, 1, 1, 12, 0, 0, 123);
+            ConquestTask.Task.CanLockAfterPreparation(preparedAt.AddMilliseconds(milliseconds), preparedAt)
+                .ShouldBe(expected);
+        }
+
+        [Theory]
+        [InlineData(0, 1000)]
+        [InlineData(1, 999)]
+        [InlineData(999, 1)]
+        [InlineData(1000, 0)]
+        [InlineData(1001, -1)]
+        public void ConfirmationWindowTracksSystemTimeInMilliseconds(int elapsedMilliseconds, int remainingMilliseconds)
+        {
+            var sendAt = new DateTime(2030, 1, 1, 12, 0, 0, 123);
+            ConquestTask.Task.RemainingConfirmationWindow(sendAt, sendAt.AddMilliseconds(elapsedMilliseconds))
+                .ShouldBe(TimeSpan.FromMilliseconds(remainingMilliseconds));
+        }
+
         [Fact]
         public void TaskSchedulesConfiguredPreparationTime()
         {

@@ -246,8 +246,11 @@ the `Plan.xlsx` layout. TBS reads all matching sheets and maps origin coordinate
 to villages of the selected account. It calculates send times from the arrival,
 speed, bonuses and network delay in the workbook, using the Tournament
 Square level stored in TBS. Differences from Excel are shown as warnings.
-The preparation time comes from the current Plan attack field. Dates and times
-are interpreted in the computer's local time; save the workbook in Excel after
+For each attack row, enter a non-negative whole number of seconds in the **Note**
+column to set its preparation time. If Note is empty, missing, or invalid, TBS
+uses the current Plan attack preparation field (60 seconds by default); invalid
+values are recorded in the application log without a preview warning. Dates and
+times are interpreted in the computer's local time; save the workbook in Excel after
 recalculating any formulas. Unsupported, invalid, expired and other-account
 rows are not scheduled. The catapult target defaults to Random regardless of
 the workbook setting; it can be changed per plan and applies to all its waves.
@@ -262,9 +265,8 @@ Changing preparation time does not change send or arrival time. If the scheduled
 preparation time has passed, the task becomes eligible immediately; other tasks
 or an offline account can still delay it. The value is retained when editing or
 duplicating a saved plan; older plans without a saved value retain the previous
-120-second default. Allow enough time for preparation and the final checks:
-starting too close to send time causes the attack to be skipped rather than
-sent late.
+120-second default. Allow enough time for preparation: starting too close to
+send time causes the attack to be skipped rather than sent late.
 An account that is sleeping wakes up 30 minutes before a queued Conquest
 preparation time so it can reopen the browser. Sleep is deferred while a
 Conquest is due to prepare within that window. While sleeping, TBS checks for
@@ -304,21 +306,26 @@ Their hidden coordinates and normal-attack type are checked rather than edited.
 The browser flow is: switch village, open Rally Point, click **Send troops**,
 fill troops and coordinates, select **Attack: Normal**, submit to Confirm,
 then add any additional waves before the final timed confirmation.
-Preparation must finish before **send time minus 10 seconds**, when TBS performs
-the final wave, target, arrival-time, and Confirm-button checks. At **send time
-minus 5 seconds**, TBS locks cancellation and durably records the confirmation
-attempt, displaying **Send locked - waiting to send**. If preparation, final
-checks, or saving this record misses its deadline, TBS skips the attack rather
-than sending it late. A failed save prevents the click.
-The final wait uses a monotonic clock and accounts for time spent saving.
-At send time, TBS calls Confirm directly without the account click delay or
-additional DOM queries/database writes. Browser, OS, and network latency still
-prevent a guarantee of millisecond-accurate server receipt. The configured
+TBS verifies each wave's troop counts and target while preparing it; it does not
+repeat these checks or compare the browser's displayed arrival time before
+sending. Preparation must finish **more than 3 seconds before send time**.
+At **send time minus 3 seconds**, TBS locks cancellation and durably records the
+confirmation attempt, displaying **Send locked - waiting to send**. If the
+record cannot be saved before send time, the attack is skipped; a failed save
+also prevents the click.
+The countdown follows the TBS computer's system clock, including milliseconds.
+Arrival times can be entered as `HH:mm:ss` or `HH:mm:ss.fff`, and the preview
+and task lists show milliseconds. At send time, TBS calls Confirm directly
+without the account click delay or additional DOM queries/database writes.
+If TBS reaches the send step at least one second late, it skips the click;
+otherwise it gives the browser click the remaining part of that second as its
+timeout. This is best-effort: a stalled browser driver, OS scheduling, and network
+latency can delay the click or server receipt beyond that limit. The configured
 network delay is already subtracted when calculating send time.
 If Conquest preparation fails, the attempt's tab is closed and the task is
 retried once using the existing retry delay. A second failure removes the task
-and lets the account continue with its queue instead of pausing it. Late-arrival
-skips are not retried. Once final confirmation has been attempted, failures
+and lets the account continue with its queue instead of pausing it. Late
+preparation skips are not retried. Once final confirmation has been attempted, failures
 are not retried to avoid sending duplicate attacks; check the game for the
 outcome. Manual pause/cancellation retains its existing behavior.
 
@@ -330,7 +337,7 @@ before execution finishes, and the account continues with its next task without
 being paused. **Cancel all tasks**, next to **Cancel selected**, applies the same
 cancellation to every scheduled Conquest task while retaining them in saved
 history. Cancel is separate from the account's Pause button.
-Tasks locked for confirmation (five seconds before send) cannot be canceled;
+Tasks locked for confirmation (three seconds before send) cannot be canceled;
 an uncertain outcome is shown as **Check in game** and must not be resent.
 Plans, wave counts/targets, attempt counts, cancellation, and history are saved
 in the existing SQLite database. On startup, TBS restores unfinished plans

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 
 using MainCore.Tasks.Base;
@@ -89,7 +88,7 @@ namespace MainCore.Tasks
                 context.Villages.Any(x => x.Id == VillageId.Value && x.AccountId == AccountId.Value);
 
             public override string Description =>
-                $"Conquest attack from village {VillageId.Value} to ({TargetX}|{TargetY}), arrival {ArrivalAt:yyyy-MM-dd HH:mm:ss}";
+                $"Conquest attack from village {VillageId.Value} to ({TargetX}|{TargetY}), arrival {ArrivalAt:yyyy-MM-dd HH:mm:ss.fff}";
 
             public override string Key =>
                 $"{AccountId}-{VillageId}-{TargetX}-{TargetY}-{ArrivalAt.Ticks}-{SendAt.Ticks}-" +
@@ -102,6 +101,12 @@ namespace MainCore.Tasks
                 var lead = TimeSpan.FromSeconds(prepareSeconds);
                 return sendAt <= now || sendAt - now <= lead ? now : sendAt - lead;
             }
+
+            public static bool CanLockAfterPreparation(DateTime sendAt, DateTime preparedAt) =>
+                sendAt - preparedAt > TimeSpan.FromSeconds(3);
+
+            public static TimeSpan RemainingConfirmationWindow(DateTime sendAt, DateTime now) =>
+                TimeSpan.FromSeconds(1) - (now - sendAt);
         }
 
         private async ValueTask<Result> HandleAsync(Task task, CancellationToken cancellationToken)
@@ -130,7 +135,6 @@ namespace MainCore.Tasks
             }
 
             var page = browser.CurrentPage;
-            var preparedWaves = task.Waves.ToArray();
             for (var waveIndex = 0; waveIndex < task.Waves.Count; waveIndex++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -163,62 +167,52 @@ namespace MainCore.Tasks
                 }
                 var targetsResult = await SetCatapultTargets(page, waveIndex, wave);
                 if (targetsResult.IsFailed) return Stop.Error.WithErrors(targetsResult.Errors);
-                preparedWaves[waveIndex] = targetsResult.Value;
-
                 var verifyResult = await VerifyWave(page, waveIndex, wave.Troops, task);
                 if (verifyResult.IsFailed) return verifyResult;
             }
 
-            var waitStarted = Stopwatch.GetTimestamp();
-            var sendDelay = task.SendAt - DateTime.Now;
-            if (sendDelay <= TimeSpan.FromSeconds(10))
-                return Skip.Error.WithError("Preparation missed the final check at ten seconds before send; the attack was skipped.");
-
-            task.Status = "Waiting for final check";
-            task.Persist?.Invoke();
-            await WaitUntil(waitStarted, sendDelay - TimeSpan.FromSeconds(10), cancellationToken);
-            if (Stopwatch.GetElapsedTime(waitStarted) >= sendDelay - TimeSpan.FromSeconds(5))
-                return Skip.Error.WithError("The final check window was missed; the attack was skipped.");
-
-            for (var waveIndex = 0; waveIndex < task.Waves.Count; waveIndex++)
-            {
-                var verifyResult = await VerifyWave(page, waveIndex, task.Waves[waveIndex].Troops, task);
-                if (verifyResult.IsFailed) return verifyResult;
-                var targetsResult = await VerifyCatapultTargets(page, waveIndex, preparedWaves[waveIndex]);
-                if (targetsResult.IsFailed) return targetsResult;
-            }
-
-            var travelTimes = await ReadTravelTimes(page, task.Waves.Count);
-            if (travelTimes.IsFailed) return Stop.Error.WithErrors(travelTimes.Errors);
-            if (WillArriveLate(travelTimes.Value, task))
-                return Skip.Error.WithError("Estimated arrival is later than the planned arrival time; the attack was skipped.");
-
             var confirmButton = page.Locator("#troopSendForm #confirmSendTroops");
             if (await confirmButton.CountAsync() != 1)
                 return Stop.Error.WithError("The Rally Point confirmation button is missing or ambiguous.");
-            await confirmButton.ClickAsync(new LocatorClickOptions { Trial = true, Timeout = 1500 });
-            if (Stopwatch.GetElapsedTime(waitStarted) >= sendDelay - TimeSpan.FromSeconds(5))
-                return Skip.Error.WithError("Final checks missed the confirmation lock at five seconds before send; the attack was skipped.");
+            if (!await confirmButton.IsEnabledAsync())
+                return Stop.Error.WithError("The Rally Point confirmation button is disabled.");
+            var preparedAt = DateTime.Now;
+            if (!Task.CanLockAfterPreparation(task.SendAt, preparedAt))
+                return Skip.Error.WithError(
+                    $"Preparation finished less than or exactly three seconds before send; the attack was skipped. " +
+                    $"Prepared: {preparedAt:yyyy-MM-dd HH:mm:ss.fff}; send: {task.SendAt:yyyy-MM-dd HH:mm:ss.fff}.");
+            browser.Logger.Information("Conquest preparation completed at {PreparedAt:yyyy-MM-dd HH:mm:ss.fff}; planned send {SendAt:yyyy-MM-dd HH:mm:ss.fff}",
+                preparedAt, task.SendAt);
 
-            await WaitUntil(waitStarted, sendDelay - TimeSpan.FromSeconds(5), cancellationToken);
+            task.Status = "Waiting to send";
+            await WaitUntil(task.SendAt.AddSeconds(-3), cancellationToken);
             lock (task)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (Stopwatch.GetElapsedTime(waitStarted) >= sendDelay)
+                if (DateTime.Now >= task.SendAt)
                     return Skip.Error.WithError("The send deadline passed before confirmation could be recorded; the attack was skipped.");
                 task.ConfirmationAttempted = true;
                 task.Status = "Send locked - waiting to send";
                 task.Persist?.Invoke();
             }
-            if (Stopwatch.GetElapsedTime(waitStarted) >= sendDelay)
+            if (DateTime.Now >= task.SendAt)
                 return Skip.Error.WithError("Recording confirmation missed the send deadline; the attack was skipped.");
 
-            await WaitUntil(waitStarted, sendDelay, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (WillArriveLate(travelTimes.Value, task))
-                return Skip.Error.WithError("Estimated arrival is later than the planned arrival time; the attack was skipped.");
-
-            await confirmButton.ClickAsync();
+            DateTime confirmAt;
+            do
+            {
+                await WaitUntil(task.SendAt, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                confirmAt = DateTime.Now;
+            } while (confirmAt < task.SendAt);
+            var remaining = Task.RemainingConfirmationWindow(task.SendAt, confirmAt);
+            if (remaining < TimeSpan.FromMilliseconds(1))
+                return Skip.Error.WithError(
+                    $"Confirmation missed the one-second send window; the attack was skipped. " +
+                    $"Send: {task.SendAt:yyyy-MM-dd HH:mm:ss.fff}; confirmation: {confirmAt:yyyy-MM-dd HH:mm:ss.fff}.");
+            await confirmButton.ClickAsync(new LocatorClickOptions { Timeout = (float)remaining.TotalMilliseconds });
+            browser.Logger.Information("Conquest confirmation requested at {ConfirmAt:yyyy-MM-dd HH:mm:ss.fff}; planned send {SendAt:yyyy-MM-dd HH:mm:ss.fff}",
+                confirmAt, task.SendAt);
             await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
             if (await page.Locator("#troopSendForm #confirmSendTroops").CountAsync() > 0)
@@ -229,17 +223,16 @@ namespace MainCore.Tasks
             return Result.Ok();
         }
 
-        private static async System.Threading.Tasks.Task WaitUntil(
-            long started, TimeSpan target, CancellationToken cancellationToken)
+        private static async System.Threading.Tasks.Task WaitUntil(DateTime target, CancellationToken cancellationToken)
         {
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var remaining = target - Stopwatch.GetElapsedTime(started);
+                var remaining = target - DateTime.Now;
                 if (remaining <= TimeSpan.Zero) return;
                 await System.Threading.Tasks.Task.Delay(
                     remaining > TimeSpan.FromMilliseconds(30)
-                        ? remaining - TimeSpan.FromMilliseconds(20)
+                        ? TimeSpan.FromMilliseconds(Math.Min(remaining.TotalMilliseconds - 20, 250))
                         : TimeSpan.FromMilliseconds(1),
                     cancellationToken);
             }
@@ -401,34 +394,6 @@ namespace MainCore.Tasks
             }
 
             return Result.Ok();
-        }
-
-        private static async System.Threading.Tasks.Task<Result<List<TimeSpan>>> ReadTravelTimes(IPage page, int expectedWaveCount)
-        {
-            var readAt = DateTimeOffset.UtcNow;
-            var values = await page.Locator("#troopSendForm table.troop_details tbody.infos #at[value]")
-                .EvaluateAllAsync<string[]>("timers => timers.map(timer => timer.getAttribute('value'))");
-            if (values.Length != expectedWaveCount ||
-                values.Any(value => !long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out _)))
-                return Result.Fail("Could not read the game's estimated arrival time.");
-
-            var travelTimes = values.Select(value =>
-            {
-                var estimatedArrival = DateTimeOffset.FromUnixTimeSeconds(long.Parse(value!, CultureInfo.InvariantCulture));
-                return estimatedArrival > readAt ? estimatedArrival - readAt : TimeSpan.Zero;
-            }).ToList();
-            return Result.Ok(travelTimes);
-        }
-
-        private static bool WillArriveLate(IReadOnlyList<TimeSpan> travelTimes, Task task)
-        {
-            var now = DateTimeOffset.UtcNow;
-            var delay = TimeSpan.FromSeconds(task.DelaySeconds);
-            var latestArrival = travelTimes
-                .Select(travelTime => now + travelTime + delay)
-                .Max();
-            var plannedArrival = new DateTimeOffset(DateTime.SpecifyKind(task.ArrivalAt, DateTimeKind.Local));
-            return latestArrival.ToUnixTimeSeconds() > plannedArrival.ToUnixTimeSeconds();
         }
 
         public static Result<List<IReadOnlyList<long>>> ParseTroopWaves(string troopWaves)

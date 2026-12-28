@@ -53,6 +53,9 @@ namespace MainCore.UI.ViewModels.Tabs
                 return;
             }
             if (accountId != AccountId) return;
+            foreach (var diagnostic in result.Diagnostics)
+                _logger.Information("Conquest Excel import {Sheet} / row {Row}: {Message}",
+                    diagnostic.Sheet, diagnostic.RowNumber, diagnostic.Message);
             ImportRows.Clear();
             foreach (var row in result.Rows) ImportRows.Add(new(row));
             _importAccount = accountId;
@@ -61,7 +64,8 @@ namespace MainCore.UI.ViewModels.Tabs
             ImportSummary = result.RecognizedSheets == 0
                 ? "No compatible Plan worksheets found. Expected Troops and Time end columns."
                 : $"{result.Rows.Count} plan(s) ready for review; {result.Issues.Count} invalid row(s); " +
-                  $"{result.OtherVillages} row(s) belong to other villages. Preparation: {prepare} seconds." +
+                  $"{result.OtherVillages} row(s) belong to other villages. " +
+                  $"Default preparation: {prepare} seconds; Note values override per plan." +
                   (issues.Length == 0 ? "" : Environment.NewLine + issues);
         }
 

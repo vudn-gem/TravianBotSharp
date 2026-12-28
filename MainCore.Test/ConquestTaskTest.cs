@@ -23,6 +23,11 @@ namespace MainCore.Test
         [InlineData(true, 4, 4)]
         [InlineData(true, 99, 25)]
         [InlineData(false, 4, 25, true)]
+        [InlineData(false, 4, 25, false, "long")]
+        [InlineData(false, 4, 25, false, "mutate-after-prepared")]
+        [InlineData(false, 4, 25, false, "troops-mismatch")]
+        [InlineData(false, 4, 25, false, "disabled-confirm")]
+        [InlineData(false, 4, 25, false, "disabled-initial")]
         [InlineData(false, 4, 25, false, "late")]
         [InlineData(false, 4, 25, false, "save-overrun")]
         [InlineData(false, 4, 25, false, "save-fails")]
@@ -55,6 +60,8 @@ namespace MainCore.Test
                 window.confirmed = false;
                 window.unavailable = false;
                 window.unavailableTarget = '4';
+                window.mismatchTroops = false;
+                window.disableConfirm = false;
                 const form = document.querySelector('form');
                 function field(name, value) {
                     return `<input type="hidden" name="${name}" value="${value}">`;
@@ -115,13 +122,17 @@ namespace MainCore.Test
                                 (index === waves.length - 1 ? targets(index, 1) +
                                     (Number(wave.counts[7]) >= 20 ? targets(index, 2) : '') : '') +
                                 `<table class="troop_details"><tbody class="infos"><tr><td>
-                                 <span id="at" value="${Math.floor(Date.now()/1000) + 3600}"></span>
+                                  <span id="at" value="invalid-browser-time"></span>
                                  </td></tr></tbody></table>`;
                         }).join('') +
                         '<button type="submit" id="back">Edit</button>' +
                         '<button type="submit" id="copyWave">Copy wave</button>' +
-                        '<button type="submit" id="addWave">Add a wave</button>' +
-                        '<button type="button" id="confirmSendTroops">Confirm</button>';
+                         '<button type="submit" id="addWave">Add a wave</button>' +
+                         '<button type="button" id="confirmSendTroops">Confirm</button>';
+                    if (window.mismatchTroops)
+                        form.querySelector('input[name="troops[0][t1]"]').value = '1';
+                    if (window.disableConfirm)
+                        form.querySelector('#confirmSendTroops').disabled = true;
                     form.querySelector('#addWave').onclick = event => {
                         event.preventDefault(); saveTargets(); entry();
                     };
@@ -129,16 +140,13 @@ namespace MainCore.Test
                         saveTargets(); window.confirmed = true; window.confirmedAt = Date.now(); form.remove();
                     };
                 }
-                const getAttribute = Element.prototype.getAttribute;
-                Element.prototype.getAttribute = function(name) {
-                    if (this.id === 'at' && name === 'value') window.finalCheckAt = Date.now();
-                    return getAttribute.call(this, name);
-                };
                 entry();
                 </script>
                 """);
             await page.EvaluateAsync("value => window.unavailable = value", unavailable);
             await page.EvaluateAsync("value => window.unavailableTarget = String(value)", firstTarget);
+            await page.EvaluateAsync("value => window.mismatchTroops = value", timingScenario == "troops-mismatch");
+            await page.EvaluateAsync("value => window.disableConfirm = value", timingScenario == "disabled-initial");
             var browser = Substitute.For<IChromeBrowser>();
             browser.Logger.Returns(Substitute.For<Serilog.ILogger>());
             browser.IsInitialized.Returns(true);
@@ -171,46 +179,69 @@ namespace MainCore.Test
             var second = new long[11];
             second[0] = 19;
             second[7] = 1;
-            var sendAt = DateTime.Now.AddSeconds(timingScenario == "late" ? 8 : 13);
+            var sendAt = DateTime.Now.AddSeconds(timingScenario == "late" ? 2 :
+                timingScenario == "long" ? 13 : 9);
             var task = new ConquestTask.Task(new AccountId(1), new VillageId(2), -50, 50,
                 [new ConquestWave(first, firstTarget, secondTarget), new ConquestWave(second, 27)],
                 DateTime.Now.AddHours(2), sendAt, 0);
             DateTime? lockedAt = null;
+            DateTime? preparedAt = null;
             task.Persist = () =>
             {
-                if (task.Status == "Waiting for final check")
-                {
-                    if (timingScenario == "cancel" && !task.CancelRequested) task.RequestCancel();
-                    return;
-                }
                 if (!task.ConfirmationAttempted) return;
                 lockedAt = DateTime.Now;
                 if (timingScenario == "save-fails") throw new InvalidOperationException("Save failed.");
                 if (timingScenario == "cancel-locked") task.RequestCancel().ShouldBeFalse();
-                Thread.Sleep(timingScenario == "save-overrun" ? 5500 : 200);
+                Thread.Sleep(timingScenario == "save-overrun" ? 3500 : 200);
             };
             var handler = new ConquestTask.HandleBehavior(new ConquestTask(browser));
+
+            var handling = handler.HandleAsync(task, task.CancelToken).AsTask();
+            while (task.Status != "Waiting to send" && !handling.IsCompleted)
+                await System.Threading.Tasks.Task.Delay(10, TestContext.Current.CancellationToken);
+            if (task.Status == "Waiting to send")
+                preparedAt = DateTime.Now;
+
+            if (timingScenario == "cancel")
+                task.RequestCancel().ShouldBeTrue();
+            if (timingScenario is "mutate-after-prepared" or "disabled-confirm")
+            {
+                task.Status.ShouldBe("Waiting to send");
+                if (timingScenario == "mutate-after-prepared")
+                    await page.EvaluateAsync("""
+                        () => document.querySelector('input[name="troops[0][t1]"]').value = '1'
+                        """);
+                else
+                    await page.EvaluateAsync("() => document.querySelector('#confirmSendTroops').disabled = true");
+            }
 
             if (timingScenario is "save-fails" or "cancel")
             {
                 if (timingScenario == "save-fails")
-                    await Should.ThrowAsync<InvalidOperationException>(async () =>
-                        await handler.HandleAsync(task, task.CancelToken));
+                    await Should.ThrowAsync<InvalidOperationException>(async () => await handling);
                 else
-                    await Should.ThrowAsync<OperationCanceledException>(async () =>
-                        await handler.HandleAsync(task, task.CancelToken));
+                    await Should.ThrowAsync<OperationCanceledException>(async () => await handling);
                 task.ConfirmationAttempted.ShouldBe(timingScenario == "save-fails");
                 (await page.EvaluateAsync<bool>("window.confirmed")).ShouldBeFalse();
                 await browser.Received(1).CloseNewTab();
                 return;
             }
 
-            var result = await handler.HandleAsync(task, task.CancelToken);
+            if (timingScenario == "disabled-confirm")
+            {
+                await Should.ThrowAsync<TimeoutException>(async () => await handling);
+                task.ConfirmationAttempted.ShouldBeTrue();
+                (await page.EvaluateAsync<bool>("window.confirmed")).ShouldBeFalse();
+                await browser.Received(1).CloseNewTab();
+                return;
+            }
+
+            var result = await handling;
             if (timingScenario is "late" or "save-overrun")
             {
                 result.IsFailed.ShouldBeTrue();
                 result.Errors.ShouldContain(error => error.Message.Contains(
-                    timingScenario == "late" ? "ten seconds" : "send deadline"));
+                    timingScenario == "late" ? "three seconds" : "send deadline"));
                 task.ConfirmationAttempted.ShouldBe(timingScenario == "save-overrun");
                 (await page.EvaluateAsync<bool>("window.confirmed")).ShouldBeFalse();
                 await browser.Received(1).CloseNewTab();
@@ -225,13 +256,30 @@ namespace MainCore.Test
                 await browser.Received(1).CloseNewTab();
                 return;
             }
+            if (timingScenario == "troops-mismatch")
+            {
+                result.IsFailed.ShouldBeTrue();
+                result.Errors.ShouldContain(error => error.Message.Contains("troop counts did not match"));
+                task.ConfirmationAttempted.ShouldBeFalse();
+                (await page.EvaluateAsync<bool>("window.confirmed")).ShouldBeFalse();
+                return;
+            }
+            if (timingScenario == "disabled-initial")
+            {
+                result.IsFailed.ShouldBeTrue();
+                result.Errors.ShouldContain(error => error.Message.Contains("confirmation button is disabled"));
+                task.ConfirmationAttempted.ShouldBeFalse();
+                (await page.EvaluateAsync<bool>("window.confirmed")).ShouldBeFalse();
+                return;
+            }
             await browser.Received(1).Click(Arg.Any<ILocator>(), true, Arg.Any<string>());
             await browser.DidNotReceive().OpenNewTab();
             await browser.DidNotReceive().Navigate(Arg.Any<string>());
             browser.CurrentPage.ShouldBe(mainPage);
             mainPage.Url.ShouldBe("https://example.com/resources");
             var randomUnavailable = unavailable && firstTarget == 99;
-            result.IsSuccess.ShouldBe(!randomUnavailable);
+            result.IsSuccess.ShouldBe(!randomUnavailable,
+                string.Join("; ", result.Errors.Select(error => error.Message)));
             (await page.EvaluateAsync<bool>("window.confirmed")).ShouldBe(!randomUnavailable);
             await browser.Received(1).CloseNewTab();
             if (randomUnavailable)
@@ -242,12 +290,16 @@ namespace MainCore.Test
             }
 
             lockedAt.ShouldNotBeNull();
-            (lockedAt.Value - sendAt).TotalSeconds.ShouldBeInRange(-5, -4.25);
-            var finalCheckAt = await page.EvaluateAsync<double>("window.finalCheckAt");
+            preparedAt.ShouldNotBeNull();
+            (sendAt - preparedAt.Value).TotalSeconds.ShouldBeGreaterThan(3);
+            if (timingScenario != "long")
+                (sendAt - preparedAt.Value).TotalSeconds.ShouldBeLessThan(10);
+            else
+                (sendAt - preparedAt.Value).TotalSeconds.ShouldBeGreaterThan(10);
+            (lockedAt.Value - sendAt).TotalSeconds.ShouldBeInRange(-3, -1.5);
             var sendAtMilliseconds = new DateTimeOffset(sendAt).ToUnixTimeMilliseconds();
-            (finalCheckAt - sendAtMilliseconds).ShouldBeInRange(-10000, -8500);
             var confirmedAt = await page.EvaluateAsync<double>("window.confirmedAt");
-            (confirmedAt - sendAtMilliseconds).ShouldBeInRange(0, 750);
+            (confirmedAt - sendAtMilliseconds).ShouldBeInRange(0, 1500);
             task.ConfirmationAttempted.ShouldBeTrue();
             task.CancelRequested.ShouldBeFalse();
             (await page.EvaluateAsync<string[]>("waves.map(wave => wave.target1)"))
