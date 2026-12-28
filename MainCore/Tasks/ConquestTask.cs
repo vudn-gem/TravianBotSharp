@@ -13,7 +13,7 @@ namespace MainCore.Tasks
             public const double DefaultSlowestTroopSpeed = 6;
             public const double DefaultBootsPercent = 0;
             public const double DefaultArtifactMultiplier = 1;
-            public const int DefaultPrepareSeconds = 120;
+            public const int DefaultPrepareSeconds = 60;
 
             public Task(
                 AccountId accountId,

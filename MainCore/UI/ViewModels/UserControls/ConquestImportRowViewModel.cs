@@ -7,10 +7,7 @@ namespace MainCore.UI.ViewModels.UserControls
         public ConquestImportRowViewModel(ConquestImportRow row)
         {
             Row = row;
-            CatapultTargets = ConquestCatapultTargets.Options
-                .Where(option => option.Value is { } value && row.CatapultTargets.Contains(value))
-                .ToArray();
-            if (row.CatapultTargets.Count == 1) CatapultTarget = row.CatapultTargets[0];
+            CatapultTarget = 99;
         }
 
         public ConquestImportRow Row { get; }
@@ -25,7 +22,7 @@ namespace MainCore.UI.ViewModels.UserControls
         public string TimingSettings => $"Speed {Row.Speed}; TS {Row.Village.TournamentSquareLevel}; " +
             $"boots {Row.Boots}%; artifact {Row.Artifact}; delay {Row.Delay}s; prepare {Row.PrepareSeconds}s";
         public string Warning => Row.Warning;
-        public IReadOnlyList<ConquestCatapultTarget> CatapultTargets { get; }
+        public IReadOnlyList<ConquestCatapultTarget> CatapultTargets => ConquestCatapultTargets.Options;
 
         [Reactive]
         private bool _selected = true;

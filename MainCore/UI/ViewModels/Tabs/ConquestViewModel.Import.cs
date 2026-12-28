@@ -80,7 +80,7 @@ namespace MainCore.UI.ViewModels.Tabs
                 return;
             }
             var missing = selected.Where(row => row.CatapultTarget is null ||
-                !row.Row.CatapultTargets.Contains(row.CatapultTarget.Value)).ToArray();
+                !ConquestCatapultTargets.Options.Any(option => option.Value == row.CatapultTarget)).ToArray();
             if (missing.Length != 0)
             {
                 await _dialogService.SendMessage("Warning",

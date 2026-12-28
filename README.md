@@ -249,20 +249,22 @@ Square level stored in TBS. Differences from Excel are shown as warnings.
 The preparation time comes from the current Plan attack field. Dates and times
 are interpreted in the computer's local time; save the workbook in Excel after
 recalculating any formulas. Unsupported, invalid, expired and other-account
-rows are not scheduled. Review the troops, timing and catapult target for each
-row; legacy combined targets require an explicit choice per plan, applied to
-all its waves. **Schedule selected** asks for confirmation before queuing the
-valid selections; duplicate plans are skipped and reported. The workbook's
-account credentials and proxy fields are not imported.
+rows are not scheduled. The catapult target defaults to Random regardless of
+the workbook setting; it can be changed per plan and applies to all its waves.
+Review the troops, timing and target for each row. **Schedule selected** asks
+for confirmation before queuing the valid selections; duplicate plans are
+skipped and reported. The workbook's account credentials and proxy fields are
+not imported.
 Set **Preparation time (seconds before send)** for each attack; the default is
-120 seconds. TBS calculates the send time from the planned arrival, travel time,
+60 seconds. TBS calculates the send time from the planned arrival, travel time,
 and network delay, then schedules preparation that many seconds before send.
 Changing preparation time does not change send or arrival time. If the scheduled
 preparation time has passed, the task becomes eligible immediately; other tasks
 or an offline account can still delay it. The value is retained when editing or
-duplicating a saved plan; older plans default to 120 seconds. Allow enough time
-for preparation and the final checks: starting too close to send time causes the
-attack to be skipped rather than sent late.
+duplicating a saved plan; older plans without a saved value retain the previous
+120-second default. Allow enough time for preparation and the final checks:
+starting too close to send time causes the attack to be skipped rather than
+sent late.
 An account that is sleeping wakes up 30 minutes before a queued Conquest
 preparation time so it can reopen the browser. Sleep is deferred while a
 Conquest is due to prepare within that window. While sleeping, TBS checks for

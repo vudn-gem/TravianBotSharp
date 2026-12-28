@@ -15,7 +15,7 @@ namespace MainCore.Test
         private static readonly DateTime Now = new(2030, 1, 1, 12, 0, 0);
 
         [Fact]
-        public void ImportsMatchingVillagesRecalculatesAndRequiresAmbiguousTargets()
+        public void ImportsMatchingVillagesWithDefaultPreparationAndRandomTarget()
         {
             using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/20/0/0/0", 3);
             var villages = new[]
@@ -23,7 +23,7 @@ namespace MainCore.Test
                 new ConquestImportVillage(1, "Home", 10, 20, 10),
                 new ConquestImportVillage(2, "Other", 11, 20, 5),
             };
-            var result = ConquestExcelImport.Read(workbook, villages, Now, 120);
+            var result = ConquestExcelImport.Read(workbook, villages, Now);
 
             result.RecognizedSheets.ShouldBe(2);
             result.Rows.Count.ShouldBe(2);
@@ -32,31 +32,58 @@ namespace MainCore.Test
             var row = result.Rows[0];
             row.Village.Id.ShouldBe(1);
             row.Troops.Single()[7].ShouldBe(20);
-            row.CatapultTargets.ShouldBe([25, 26]);
             row.Warning.ShouldContain("using TBS");
             row.SendAt.ShouldBe(ConquestPlanner.Calculate(10, 20, 30, 40, 6, 10, 0, 1, 0.4,
                 Now.AddDays(1)).Value.SendAt);
-            new ConquestImportRowViewModel(row).CatapultTarget.ShouldBeNull();
+            row.PrepareSeconds.ShouldBe(60);
+            row.PrepareAt.ShouldBe(row.SendAt.AddSeconds(-60));
+            var preview = new ConquestImportRowViewModel(row);
+            preview.CatapultTarget.ShouldBe(99);
+            preview.CatapultTargets.ShouldContain(target => target.Value == 44);
             ConquestExcelImport.CreateTask(new(1), row, null).IsFailed.ShouldBeTrue();
-            ConquestExcelImport.CreateTask(new(1), row, 44).IsFailed.ShouldBeTrue();
-            var task = ConquestExcelImport.CreateTask(new(1), row, 26).Value;
-            task.Waves.Single().CatapultTarget1.ShouldBe(26);
+            ConquestExcelImport.CreateTask(new(1), row, -1).IsFailed.ShouldBeTrue();
+            var task = ConquestExcelImport.CreateTask(new(1), row, preview.CatapultTarget).Value;
+            task.Waves.Single().CatapultTarget1.ShouldBe(99);
+            task.PrepareSeconds.ShouldBe(60);
+            ConquestExcelImport.CreateTask(new(1), row, 44).Value.Waves.Single().CatapultTarget1.ShouldBe(44);
             task.SendAt.ShouldBe(row.SendAt);
             task.VillageId.Value.ShouldBe(1);
         }
 
         [Theory]
-        [InlineData(1, 99)]
-        [InlineData(2, 4)]
-        [InlineData(4, 27)]
-        public void UnambiguousCatapultTargetsAreMapped(int code, int expected)
+        [InlineData(null)]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
+        [InlineData(5)]
+        [InlineData(999)]
+        public void WorkbookCatapultSettingIsIgnored(int? code)
         {
             using var workbook = Workbook(Now.AddDays(1), "19/0/0/0/0/0/0/1/0/0/0", code);
             var result = ConquestExcelImport.Read(workbook,
-                [new(1, "Home", 10, 20, 7)], Now, 120);
+                [new(1, "Home", 10, 20, 7)], Now);
             var row = result.Rows.Single();
-            row.CatapultTargets.Single().ShouldBe(expected);
-            new ConquestImportRowViewModel(row).CatapultTarget.ShouldBe(expected);
+            var preview = new ConquestImportRowViewModel(row);
+            preview.CatapultTarget.ShouldBe(99);
+            ConquestExcelImport.CreateTask(new(1), row, preview.CatapultTarget)
+                .Value.Waves.Single().CatapultTarget1.ShouldBe(99);
+        }
+
+        [Fact]
+        public void ImportedWavesUseSelectedTargetAndConfiguredPreparation()
+        {
+            const string troops = "19/0/0/0/0/0/0/1/0/0/0";
+            using var workbook = Workbook(Now.AddDays(1), $"{troops},{troops}", 5);
+            var row = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], Now, 300).Rows.Single();
+            var preview = new ConquestImportRowViewModel(row);
+            var task = ConquestExcelImport.CreateTask(new(1), row, preview.CatapultTarget).Value;
+
+            row.PrepareSeconds.ShouldBe(300);
+            row.PrepareAt.ShouldBe(row.SendAt.AddSeconds(-300));
+            task.PrepareSeconds.ShouldBe(300);
+            task.Waves.Count.ShouldBe(2);
+            task.Waves.ShouldAllBe(wave => wave.CatapultTarget1 == 99);
         }
 
         [Fact]
@@ -95,8 +122,8 @@ namespace MainCore.Test
                 new ReportMonitor(outbox, logger), new IncomingTroopsMonitor(outbox, TimeProvider.System));
             var now = DateTime.Now;
             using var workbook = Workbook(now.AddDays(2), "19/0/0/0/0/0/0/1/0/0/0", 3);
-            var row = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], now, 120).Rows.Single();
-            var task = ConquestExcelImport.CreateTask(new(1), row, 25).Value;
+            var row = ConquestExcelImport.Read(workbook, [new(1, "Home", 10, 20, 7)], now).Rows.Single();
+            var task = ConquestExcelImport.CreateTask(new(1), row, new ConquestImportRowViewModel(row).CatapultTarget).Value;
 
             manager.TryAdd(task).ShouldBeTrue();
             manager.GetTaskList(new(1)).OfType<ConquestTask.Task>().Single().ShouldBeSameAs(task);
@@ -104,10 +131,12 @@ namespace MainCore.Test
             var plan = saved.ConquestPlans.Single();
             plan.Status.ShouldBe("Scheduled");
             plan.SendAt.ShouldBe(row.SendAt);
-            ConquestPlanPersistence.Restore(plan, now, true).Waves.Single().CatapultTarget1.ShouldBe(25);
+            var restored = ConquestPlanPersistence.Restore(plan, now, true);
+            restored.Waves.Single().CatapultTarget1.ShouldBe(99);
+            restored.PrepareSeconds.ShouldBe(60);
         }
 
-        private static MemoryStream Workbook(DateTime arrival, string troops, int targetCode)
+        private static MemoryStream Workbook(DateTime arrival, string troops, int? targetCode)
         {
             var output = new MemoryStream();
             using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
@@ -147,9 +176,10 @@ namespace MainCore.Test
                     </styleSheet>
                     """);
                 var serial = arrival.ToOADate().ToString("R", CultureInfo.InvariantCulture);
+                var targetCell = targetCode.HasValue ? $"""<c r="M2"><v>{targetCode}</v></c>""" : "";
                 string Sheet(int x) => $"""
                     <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
-                      <row r="2"><c r="M2"><v>{targetCode}</v></c><c r="O2"><v>0.4</v></c></row>
+                      <row r="2">{targetCell}<c r="O2"><v>0.4</v></c></row>
                       <row r="3"><c r="K3" t="inlineStr"><is><t>Troops</t></is></c><c r="N3" t="inlineStr"><is><t>Time end</t></is></c></row>
                       <row r="6"><c r="C6"><v>30</v></c><c r="D6"><v>40</v></c><c r="E6"><v>{x}</v></c><c r="F6"><v>20</v></c><c r="G6"><v>6</v></c><c r="H6"><v>7</v></c><c r="I6"><v>0</v></c><c r="J6"><v>1</v></c><c r="K6" t="inlineStr"><is><t>{troops}</t></is></c><c r="N6" s="1"><v>{serial}</v></c></row>
                       <row r="7"><c r="C7"><v>30</v></c><c r="E7"><v>{x}</v></c><c r="F7"><v>20</v></c></row>

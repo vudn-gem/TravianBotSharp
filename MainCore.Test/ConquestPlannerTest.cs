@@ -39,8 +39,8 @@ namespace MainCore.Test
             task.PrepareAt.ShouldBe(send.AddSeconds(-300));
             task.ExecuteAt.ShouldBe(task.PrepareAt);
             var defaultTask = new ConquestTask.Task(new(1), new(2), 0, 0, [wave], send.AddHours(1), send, 0);
-            defaultTask.PrepareSeconds.ShouldBe(120);
-            defaultTask.PrepareAt.ShouldBe(send.AddSeconds(-120));
+            defaultTask.PrepareSeconds.ShouldBe(60);
+            defaultTask.PrepareAt.ShouldBe(send.AddSeconds(-60));
         }
 
         [Fact]

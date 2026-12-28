@@ -9,8 +9,7 @@ namespace MainCore.Services
     public sealed record ConquestImportRow(
         string Sheet, int RowNumber, ConquestImportVillage Village, int TargetX, int TargetY,
         DateTime ArrivalAt, DateTime SendAt, DateTime PrepareAt, double Speed, double Boots, double Artifact,
-        double Delay, int PrepareSeconds, IReadOnlyList<IReadOnlyList<long>> Troops,
-        IReadOnlyList<int> CatapultTargets, string Warning);
+        double Delay, int PrepareSeconds, IReadOnlyList<IReadOnlyList<long>> Troops, string Warning);
 
     public sealed record ConquestImportIssue(string Sheet, int RowNumber, string Message);
 
@@ -23,7 +22,8 @@ namespace MainCore.Services
         public static Result<ConquestTask.Task> CreateTask(
             AccountId accountId, ConquestImportRow row, int? catapultTarget)
         {
-            if (catapultTarget is not { } target || !row.CatapultTargets.Contains(target))
+            if (catapultTarget is not { } target ||
+                !ConquestCatapultTargets.Options.Any(option => option.Value == target))
                 return Result.Fail("Select a valid catapult target.");
             var waves = row.Troops.Select(troops => new ConquestWave(troops, target)).ToArray();
             if (waves.Length is < 1 or > ConquestWave.MaxWaves || waves.Any(wave => wave.Validate().IsFailed))
@@ -36,7 +36,7 @@ namespace MainCore.Services
         }
 
         public static ConquestImportResult Read(Stream stream, IReadOnlyList<ConquestImportVillage> villages,
-            DateTime now, int prepareSeconds)
+            DateTime now, int prepareSeconds = ConquestTask.Task.DefaultPrepareSeconds)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(prepareSeconds);
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -50,7 +50,6 @@ namespace MainCore.Services
                 var sheet = reader.Name;
                 var number = 0;
                 var recognized = false;
-                object? targetSetting = null;
                 object? delaySetting = null;
                 while (reader.Read())
                 {
@@ -58,7 +57,6 @@ namespace MainCore.Services
                     object? Cell(int index) => index < reader.FieldCount ? reader.GetValue(index) : null;
                     if (number == 2)
                     {
-                        targetSetting = Cell(12);
                         delaySetting = Cell(14);
                     }
                     if (number == 3)
@@ -103,27 +101,6 @@ namespace MainCore.Services
                             $"At most {ConquestWave.MaxWaves} waves are supported.");
                         continue;
                     }
-                    var hasCatapults = parsed.Value.Any(wave => wave[7] > 0);
-                    var targetCode = 1;
-                    if (hasCatapults && !Integer(targetSetting, out targetCode))
-                    {
-                        Issue("The sheet's catapult target setting (M2) is missing or invalid.");
-                        continue;
-                    }
-                    int[] targets = targetCode switch
-                    {
-                        1 => [99],
-                        2 => [4],
-                        3 => [25, 26],
-                        4 => [27],
-                        5 => [25, 26, 44],
-                        _ => [],
-                    };
-                    if (targets.Length == 0)
-                    {
-                        Issue("The sheet's catapult target setting (M2) is unsupported.");
-                        continue;
-                    }
                     var village = matching[0];
                     var calculation = ConquestPlanner.Calculate(village.X, village.Y, targetX, targetY,
                         speed, village.TournamentSquareLevel, boots, artifact, delay, arrival);
@@ -142,7 +119,7 @@ namespace MainCore.Services
                         : "";
                     rows.Add(new(sheet, number, village, targetX, targetY, arrival, calculation.Value.SendAt,
                         ConquestTask.Task.CalculatePrepareAt(calculation.Value.SendAt, prepareSeconds, now),
-                        speed, boots, artifact, delay, prepareSeconds, parsed.Value, targets, warning));
+                        speed, boots, artifact, delay, prepareSeconds, parsed.Value, warning));
                 }
             } while (reader.NextResult());
             return new(rows, issues, otherVillages, recognizedSheets);
