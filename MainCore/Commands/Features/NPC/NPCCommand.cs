@@ -13,8 +13,14 @@
             result = await InputAmount(browser, values);
             if (result.IsFailed) return result;
 
-            result = await browser.Click(NpcResourceParser.GetDistributeButton(browser.CurrentPage));
-            if (result.IsFailed) return result;
+            var distributeButton = NpcResourceParser.GetDistributeButton(browser.CurrentPage);
+            if (await distributeButton.CountAsync() != 1 ||
+                await distributeButton.IsVisibleAsync() ||
+                await distributeButton.CountAsync() != 1)
+            {
+                result = await browser.Click(NpcResourceParser.GetDistributeButton(browser.CurrentPage));
+                if (result.IsFailed) return result;
+            }
 
             result = await browser.Click(NpcResourceParser.GetRedeemButton(browser.CurrentPage));
             if (result.IsFailed) return result;
